@@ -3,6 +3,25 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.17.0
+
+- **Images inside shapes.** Any box or flowchart shape can hold a picture behind
+  its label. Right-click → *Fill shape with image…*, or pick one from the new
+  **Shape image** row in the edit dialog, then choose **Fill (crop)**,
+  **Stretch**, **Whole image**, **Tile** or **Centre at size**. The picture is
+  clipped by the shape outline, keeps the label readable, and exports to SVG
+  (clipped image, including tiled patterns) and PNG.
+- **Post-it flags.** New **Post-it Flags** shape pack: Flag →, Flag ←, Flag ↔,
+  Ribbon flag and Soft flag. They behave like every other shape, so connectors
+  and arrow ends attach to them; use them for thought flags or document-map
+  directions.
+- **More document papers.** Papers & Materials gains **3-hole paper** (US
+  Letter style), **2-hole paper**, **yellow legal pad** and **graph paper**.
+  The SVG export draws their punched holes, margin rules and grids too.
+- Box materials and shape images now survive server sync: `material` was not
+  part of the box fields before, and `img`/`imgFit`/`imgW`/`imgH` are validated
+  on both sides.
+
 ## 0.16.0
 
 - **Rich text in box labels.** Select words and use bold, italic, underline or

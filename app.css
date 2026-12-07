@@ -590,6 +590,41 @@ body[data-surface="black"] .box .box-label.listed { color: #f2e6c8; }
 }
 body[data-surface="black"] .box.flow .box-label { background: none; }
 
+/* Words over a picture get a paper-coloured glow so they stay readable. */
+.box.has-image .box-label {
+  text-shadow: 0 1px 1px rgba(255, 253, 246, 1), 0 0 4px rgba(255, 253, 246, 1), 0 0 11px rgba(255, 253, 246, 0.95);
+}
+
+.shape-fill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  margin-top: 10px;
+  border: 1px dashed rgba(32, 31, 30, 0.32);
+  border-radius: 8px;
+  background: rgba(255, 253, 246, 0.6);
+  flex-wrap: wrap;
+}
+.shape-fill[hidden] { display: none; }
+.shape-fill-thumb {
+  width: 46px;
+  height: 34px;
+  border-radius: 4px;
+  border: 1px solid rgba(32, 31, 30, 0.28);
+  background: repeating-linear-gradient(45deg, #efe9db 0 4px, #f7f4ed 4px 8px);
+  background-size: cover;
+  background-position: center;
+  flex: none;
+}
+.shape-fill-copy { flex: 1 1 140px; display: flex; flex-direction: column; gap: 1px; }
+.shape-fill-copy strong { font-size: 12.5px; }
+.shape-fill-copy small { font-size: 11px; opacity: 0.72; }
+.shape-fill .rte-size { margin: 0; }
+body[data-surface="black"] .box.has-image .box-label {
+  text-shadow: 0 1px 1px rgba(20, 20, 20, 1), 0 0 4px rgba(20, 20, 20, 1), 0 0 11px rgba(20, 20, 20, 0.95);
+}
+
 .box .box-label[contenteditable="true"] {
   text-overflow: clip;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.25);
@@ -2110,6 +2145,104 @@ body[data-surface="black"] .fc-stencil-dock {
 .box[data-material="tracing"] .box-label,
 .box[data-material="film"] .box-label {
   color: #201f1e;
+}
+
+/* Document paper: punched sheets, legal pad and graph paper. The punched
+   holes sit in the paper margin so the label and any links stay clear. */
+.box[data-material="punched2"],
+.box[data-material="punched3"],
+.box[data-material="legalPad"],
+.box[data-material="graph"] {
+  border: 1px solid rgba(60, 56, 48, 0.28);
+  border-radius: 3px;
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+  color: #201f1e;
+}
+.box[data-material="punched3"] {
+  background:
+    linear-gradient(90deg, transparent 0 62px, rgba(217, 83, 79, 0.42) 62px 63.5px, transparent 63.5px),
+    repeating-linear-gradient(180deg, #fffdf8 0 24px, rgba(110, 165, 225, 0.28) 24px 25px);
+}
+.box[data-material="punched3"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 48px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 24px 22%, #f7f4ed 0 6px, rgba(40, 34, 22, 0.28) 6.5px 7.5px, transparent 8px),
+    radial-gradient(circle at 24px 50%, #f7f4ed 0 6px, rgba(40, 34, 22, 0.28) 6.5px 7.5px, transparent 8px),
+    radial-gradient(circle at 24px 78%, #f7f4ed 0 6px, rgba(40, 34, 22, 0.28) 6.5px 7.5px, transparent 8px);
+}
+.box[data-material="punched2"] {
+  background:
+    linear-gradient(180deg, rgba(60, 56, 48, 0.1) 0 26px, transparent 26px),
+    repeating-linear-gradient(180deg, #fffdf8 0 24px, rgba(110, 165, 225, 0.28) 24px 25px);
+}
+.box[data-material="punched2"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 44px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 34% 20px, #f7f4ed 0 6.5px, rgba(40, 34, 22, 0.3) 7px 8px, transparent 8.5px),
+    radial-gradient(circle at 66% 20px, #f7f4ed 0 6.5px, rgba(40, 34, 22, 0.3) 7px 8px, transparent 8.5px);
+}
+.box[data-material="legalPad"] {
+  background:
+    linear-gradient(90deg, transparent 0 54px, rgba(217, 83, 79, 0.5) 54px 55.5px, transparent 55.5px),
+    repeating-linear-gradient(180deg, #fffbe0 0 25px, rgba(90, 130, 180, 0.32) 25px 26px);
+  border-top: 13px solid #cbb27a;
+}
+.box[data-material="graph"] {
+  background:
+    repeating-linear-gradient(0deg, rgba(90, 130, 180, 0.32) 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(90deg, rgba(90, 130, 180, 0.32) 0 1px, transparent 1px 20px),
+    repeating-linear-gradient(0deg, rgba(90, 130, 180, 0.5) 0 1px, transparent 1px 100px),
+    repeating-linear-gradient(90deg, rgba(90, 130, 180, 0.5) 0 1px, transparent 1px 100px),
+    #fffdf8;
+}
+.box[data-material="punched2"] .box-label { top: 32px; }
+.box[data-material="punched3"] .box-label { left: 64px; max-width: calc(100% - 74px); }
+.box[data-material="legalPad"] .box-label { top: 8px; }
+.box[data-material="punched2"] .box-label.listed { padding-top: 46px; }
+.box[data-material="punched3"] .box-label.listed { padding-left: 74px; }
+.box[data-material="legalPad"] .box-label.listed { padding-top: 22px; }
+
+body[data-surface="black"] .box[data-material="punched2"]::before,
+body[data-surface="black"] .box[data-material="punched3"]::before,
+body[data-surface="cork"] .box[data-material="punched2"]::before,
+body[data-surface="cork"] .box[data-material="punched3"]::before {
+  filter: brightness(0.55);
+}
+.fc-mat-swatch.mat-punched2 {
+  background:
+    radial-gradient(circle at 34% 34%, #f7f4ed 0 4px, rgba(40, 34, 22, 0.3) 4.5px 5.5px, transparent 6px),
+    radial-gradient(circle at 66% 34%, #f7f4ed 0 4px, rgba(40, 34, 22, 0.3) 4.5px 5.5px, transparent 6px),
+    repeating-linear-gradient(180deg, #fffdf8 0 5px, #cfe2f7 5px 6px);
+}
+.fc-mat-swatch.mat-punched3 {
+  background:
+    radial-gradient(circle at 8px 30%, #f7f4ed 0 3.5px, rgba(40, 34, 22, 0.3) 4px 5px, transparent 5.5px),
+    radial-gradient(circle at 8px 60%, #f7f4ed 0 3.5px, rgba(40, 34, 22, 0.3) 4px 5px, transparent 5.5px),
+    repeating-linear-gradient(180deg, #fffdf8 0 5px, #cfe2f7 5px 6px);
+}
+.fc-mat-swatch.mat-legal {
+  background:
+    linear-gradient(90deg, transparent 0 10px, rgba(217, 83, 79, 0.55) 10px 11px, transparent 11px),
+    repeating-linear-gradient(180deg, #fffbe0 0 5px, #d9e4f2 5px 6px);
+  border-top: 4px solid #cbb27a;
+}
+.fc-mat-swatch.mat-graph {
+  background:
+    repeating-linear-gradient(0deg, rgba(85, 125, 175, 0.55) 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, rgba(85, 125, 175, 0.55) 0 1px, transparent 1px 6px),
+    #fffdf8;
 }
 
 /* Responsive Floating Dock: Tablet, Flip-Phone Portrait & Short Landscape */

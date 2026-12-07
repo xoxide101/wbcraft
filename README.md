@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.16.0.
+changes; the current one is 0.17.0.
 
-Pin a version instead: [0.16.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.16.0.zip),
+Pin a version instead: [0.17.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.17.0.zip),
+[0.16.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.16.0.zip),
 [0.15.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.15.1.zip),
 [0.15.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.15.0.zip),
 [0.14.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.14.1.zip),
@@ -195,6 +196,19 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   box keeps its own style. Formatting is stored as small plain-text runs beside
   the label — not HTML — so labels stay searchable, sync cleanly and export
   with their emphasis to SVG and PNG.
+- **Pictures inside shapes.** Right-click a shape → *Fill shape with image…*,
+  or use the image row in the dialog. The picture sits behind the label, clipped
+  by the outline, and fits as **Fill (crop)**, **Stretch**, **Whole image**,
+  **Tile** or **Centre at size**. Right-click again to change the fit or remove
+  it; SVG and PNG exports carry the picture.
+- **Post-it flags.** A new shape pack with **Flag →**, **Flag ←**, **Flag ↔**,
+  **Ribbon flag** and **Soft flag**. They are ordinary shapes, so connectors
+  with arrow ends attach to either side — use them as thought flags beside a
+  cloud or as directional markers in a document map.
+- **Document papers.** Alongside tracing paper, clear film and index cards, the
+  Papers shelf now has **3-hole paper**, **2-hole paper**, **legal pad** and
+  **graph paper**, with punched holes, margin rules and grids that also appear
+  in the SVG export.
 - **Export board as SVG** from `⋯` → *Export board as SVG…* (or
   `CraftBoard.run('svg')`). It uses the same flowchart geometry the board draws,
   including rotated shapes and routed links, so the file opens cleanly in

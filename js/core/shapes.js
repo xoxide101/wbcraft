@@ -81,6 +81,17 @@ export const SHAPE_PACKS = [
     ],
   },
   {
+    id: 'flags',
+    name: 'Post-it Flags',
+    shapes: [
+      ['flagRight', 'Flag →'],
+      ['flagLeft', 'Flag ←'],
+      ['flagBoth', 'Flag ↔'],
+      ['flagNotch', 'Ribbon flag'],
+      ['flagThought', 'Soft flag'],
+    ],
+  },
+  {
     id: 'things',
     name: 'Things',
     shapes: [
@@ -151,6 +162,11 @@ export function shapeLabelInsets(shape, w, h) {
     case 'actor': return pad(0.38, 0.2, 0.06, 0.2);
     case 'diamondCard': return pad(0.12, 0.18, 0.12, 0.18);
     case 'blockArrow': return pad(0.16, 0.3, 0.16, 0.1);
+    case 'flagRight': return pad(0.14, 0.26, 0.14, 0.08);
+    case 'flagLeft': return pad(0.14, 0.08, 0.14, 0.26);
+    case 'flagBoth': return pad(0.14, 0.24, 0.14, 0.24);
+    case 'flagNotch': return pad(0.14, 0.24, 0.14, 0.08);
+    case 'flagThought': return pad(0.14, 0.26, 0.14, 0.1);
     default: return pad(0.12, 0.1, 0.12, 0.1);
   }
 }
@@ -325,6 +341,25 @@ export function visioFlowPath(shape, w, h) {
       return `M 0 ${h * 0.12} A ${w / 2} ${h * 0.12} 0 0 1 ${w} ${h * 0.12} V ${h * 0.88} A ${w / 2} ${h * 0.12} 0 0 1 0 ${h * 0.88} Z`;
     case 'blockArrow':
       return `M 0 ${h * 0.28} H ${w * 0.62} V 0 L ${w} ${h * 0.5} L ${w * 0.62} ${h} V ${h * 0.72} H 0 Z`;
+
+    // Post-it flags: the pointed end is the direction, and every one of these
+    // is an ordinary shape, so connectors attach to it like anything else.
+    case 'flagRight':
+      return `M 4 0 H ${w * 0.78} L ${w} ${h * 0.5} L ${w * 0.78} ${h} H 4 Q 0 ${h} 0 ${h - 4} V 4 Q 0 0 4 0 Z`
+        + ` M ${w * 0.09} 0 V ${h}`;
+    case 'flagLeft':
+      return `M ${w * 0.22} 0 H ${w - 4} Q ${w} 0 ${w} 4 V ${h - 4} Q ${w} ${h} ${w - 4} ${h} H ${w * 0.22} L 0 ${h * 0.5} Z`
+        + ` M ${w * 0.91} 0 V ${h}`;
+    case 'flagBoth':
+      return `M ${w * 0.2} 0 H ${w * 0.8} L ${w} ${h * 0.5} L ${w * 0.8} ${h} H ${w * 0.2} L 0 ${h * 0.5} Z`;
+    case 'flagNotch':
+      return `M 4 0 H ${w} L ${w * 0.8} ${h * 0.5} L ${w} ${h} H 4 Q 0 ${h} 0 ${h - 4} V 4 Q 0 0 4 0 Z`
+        + ` M ${w * 0.1} 0 V ${h}`;
+    case 'flagThought': {
+      const rr = Math.min(h * 0.28, 30);
+      return `M ${rr} 0 H ${w * 0.78} L ${w} ${h * 0.5} L ${w * 0.78} ${h} H ${rr}`
+        + ` Q 0 ${h} 0 ${h - rr} V ${rr} Q 0 0 ${rr} 0 Z`;
+    }
     default:
       return '';
   }

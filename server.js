@@ -119,6 +119,8 @@ const history = new Map();
 const clients = new Set();
 let writeTimer = 0;
 
+const BOX_MATERIALS = new Set(['tracing', 'film', 'indexCard', 'punched2', 'punched3', 'legalPad', 'graph']);
+
 function normItem(raw, layerOverride) {
   if (!raw || typeof raw !== 'object' || !TYPES.has(raw.type)) {
     throw httpError(400, `item.type must be one of ${[...TYPES].join(', ')}`);
@@ -177,6 +179,14 @@ function normItem(raw, layerOverride) {
       if (raw.underline === true) it.underline = true;
       if (['left', 'center', 'right'].includes(raw.align)) it.align = raw.align;
       if (raw.container === true) it.container = true;
+      if (BOX_MATERIALS.has(raw.material)) it.material = raw.material;
+      // A picture can sit behind a shape's label, with the usual fit modes.
+      if (typeof raw.img === 'string' && /^(data:image\/|https?:\/\/)/.test(raw.img)) {
+        it.img = raw.img.slice(0, 4000000);
+        it.imgW = clampNum(raw.imgW, 1, 20000, 100);
+        it.imgH = clampNum(raw.imgH, 1, 20000, 100);
+        it.imgFit = ['stretch', 'fill', 'whole', 'tile', 'centre'].includes(raw.imgFit) ? raw.imgFit : 'fill';
+      }
       break;
     case 'trace': {
       const of = raw.of && typeof raw.of === 'object' ? raw.of : {};

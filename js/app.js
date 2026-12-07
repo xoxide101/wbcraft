@@ -12,7 +12,7 @@ import {
 } from './vendor/wasm-sketch.js?v=1';
 import { startSync } from './sync.js?v=3';
 import { sampleBoard } from './samples.js?v=4';
-import { installCommands } from './commands.js?v=22';
+import { installCommands } from './commands.js?v=23';
 import { parseVisio } from './visio.js?v=2';
 import { BoardIndex } from './core/index.js?v=1';
 import { DeltaHistory, captureState, applyDelta } from './core/history.js?v=1';
@@ -20,13 +20,13 @@ import { saveToIDB, loadFromIDB } from './core/storage.js?v=1';
 import {
   shapePorts, portPoint, nearestPort, bestPortPair, routeOrthogonal, computeSnapGuides, itemRect,
 } from './core/geometry.js?v=2';
-import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath, shapeLabelInsets } from './core/shapes.js?v=3';
+import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath, shapeLabelInsets } from './core/shapes.js?v=5';
 import { LIST_STYLES, listLines } from './core/lists.js?v=1';
 import {
   normalizeRuns, runsText, runsEqual, runsToHtml, displayRuns, cleanRich, trimRuns, wrapRuns, splitRunsLines,
 } from './core/rich.js?v=1';
 import { alignItems, distributeItems, matchSize } from './core/arrange.js?v=1';
-import { initStudioDock } from './core/studio-dock.js?v=1';
+import { initStudioDock } from './core/studio-dock.js?v=2';
 import { initProTools } from './core/protools.js?v=1';
 
 const NOTE_W = 190;
@@ -253,6 +253,13 @@ const colorBtn = $('#color-btn');
 const colorDot = $('#color-dot');
 const colorName = $('#color-name');
 const imageInput = $('#image-input');
+const shapeImageInput = $('#shape-image-input');
+const shapeFillRow = $('#shape-fill-row');
+const shapeFillThumb = $('#shape-fill-thumb');
+const shapeFillNote = $('#shape-fill-note');
+const shapeFillFit = $('#shape-fill-fit');
+const shapeFillChoose = $('#shape-fill-choose');
+const shapeFillClear = $('#shape-fill-clear');
 const boardInput = $('#board-input');
 const colorsEl = $('#colors');
 const rulePop = $('#rule-pop');
@@ -298,6 +305,9 @@ let ruleInk = '#23262d';
 let ruleWidth = 2.6;
 let ruleDraft = null;
 let editTarget = null;
+let dialogFill = null;
+let dialogFillDirty = false;
+let shapeImageOwner = null;
 let inlineEdit = null;
 let clipboard = [];
 
@@ -1043,6 +1053,7 @@ function drawBoxes(b) {
     el.style.filter = it.blur ? `blur(${it.blur}px)` : '';
     el.classList.toggle('selected', selection.has(it.id));
     el.classList.toggle('flow', Boolean(it.shape));
+    el.classList.toggle('has-image', Boolean(it.img && !it.material));
     el.classList.toggle('container', Boolean(it.container));
     el.classList.toggle('ripped', Boolean(it.ripped));
     if (it.material) {
@@ -1434,6 +1445,45 @@ function fitBoxLabel(label, it) {
   label.style.fontSize = `${Math.max(6, Math.floor(lo * 2) / 2)}px`;
 }
 
+// A picture behind a shape's label. The shape path is the clip, and the fit
+// modes are the usual ones: stretch, fill (cover), whole (contain), tile,
+// or its own size in the middle. Used by the board and the SVG export.
+function shapeImageSvg(it, d) {
+  if (!it.img || !d) return '';
+  const nw = Math.max(1, Number(it.imgW) || it.w || 1);
+  const nh = Math.max(1, Number(it.imgH) || it.h || 1);
+  const fit = ['stretch', 'fill', 'whole', 'tile', 'centre'].includes(it.imgFit) ? it.imgFit : 'fill';
+  const id = `im-${String(it.id).replace(/[^A-Za-z0-9_-]/g, '')}`;
+  const href = svgEscape(it.img);
+  const clip = `<clipPath id="clip-${id}"><path d="${d}"/></clipPath>`;
+  if (fit === 'tile') {
+    const scale = Math.min(1, 140 / Math.max(nw, nh));
+    const tw = Math.max(8, Math.round(nw * scale));
+    const th = Math.max(8, Math.round(nh * scale));
+    return `<defs>${clip}<pattern id="pat-${id}" width="${tw}" height="${th}" patternUnits="userSpaceOnUse">`
+      + `<image href="${href}" width="${tw}" height="${th}" preserveAspectRatio="xMidYMid slice"/>`
+      + `</pattern></defs><g clip-path="url(#clip-${id})"><rect width="${it.w}" height="${it.h}" fill="url(#pat-${id})"/></g>`;
+  }
+  let x = 0;
+  let y = 0;
+  let w = it.w;
+  let h = it.h;
+  let par = 'xMidYMid slice';
+  if (fit === 'stretch') par = 'none';
+  else if (fit === 'whole') par = 'xMidYMid meet';
+  else if (fit === 'centre') {
+    const s = Math.min(1, it.w / nw, it.h / nh);
+    w = nw * s;
+    h = nh * s;
+    x = (it.w - w) / 2;
+    y = (it.h - h) / 2;
+    par = 'xMidYMid meet';
+  }
+  return `<defs>${clip}</defs><g clip-path="url(#clip-${id})">`
+    + `<image href="${href}" x="${round1(x)}" y="${round1(y)}" width="${round1(w)}" height="${round1(h)}" preserveAspectRatio="${par}"/>`
+    + `</g>`;
+}
+
 function boxShapeMarkup(it, stroke) {
   if (it.material) {
     return `<path class="sel" d="${pointsPath(roughRectPoints(-7, -7, it.w + 14, it.h + 14, `${it.id}-sel`, 34))}" fill="none" stroke="#0078d4" stroke-width="3" stroke-linejoin="round" opacity="0.85"${selection.has(it.id) ? '' : ' style="display:none"'}/>`;
@@ -1455,7 +1505,8 @@ function boxShapeMarkup(it, stroke) {
       ? `<path d="${d}" fill="none" stroke="${traceColor}" stroke-width="${traceW}" stroke-linejoin="round"${dash}/>`
       : '';
     return halo
-      + `<path d="${d}" fill="${fill}"${opacity} stroke="${line}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`
+      + shapeImageSvg(it, d)
+      + `<path d="${d}" fill="${it.img ? 'none' : fill}"${opacity} stroke="${line}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`
       + `<path class="sel" d="${pointsPath(roughRectPoints(-7, -7, it.w + 14, it.h + 14, `${it.id}-sel`, 34))}" fill="none" stroke="#0078d4" stroke-width="3" stroke-linejoin="round" opacity="0.85"${selection.has(it.id) ? '' : ' style="display:none"'}/>`;
   }
   const dMain = pointsPath(roughRectPoints(0, 0, it.w, it.h, it.id));
@@ -1463,7 +1514,8 @@ function boxShapeMarkup(it, stroke) {
     ? `<path d="${dMain}" fill="none" stroke="${traceColor}" stroke-width="${traceW}" stroke-linejoin="round"${dash}/>`
     : '';
   return halo
-    + `<path d="${dMain}" fill="${fill}"${opacity} stroke="${line}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`
+    + shapeImageSvg(it, dMain)
+    + `<path d="${dMain}" fill="${it.img ? 'none' : fill}"${opacity} stroke="${line}" stroke-width="${width}" stroke-linejoin="round"${dash}/>`
     + `<path d="${pointsPath(roughRectPoints(1.2, -1.4, it.w, it.h, `${it.id}-b`))}" fill="none" stroke="${line}" stroke-width="1.2" opacity="0.45"/>`
     + `<path class="sel" d="${pointsPath(roughRectPoints(-7, -7, it.w + 14, it.h + 14, `${it.id}-sel`, 34))}" fill="none" stroke="#0078d4" stroke-width="3" stroke-linejoin="round" opacity="0.85"${selection.has(it.id) ? '' : ' style="display:none"'}/>`;
 }
@@ -1486,7 +1538,7 @@ function drawShapes(b) {
       : `translate(${it.x} ${it.y})`);
     g.style.opacity = it.opacity != null ? String(it.opacity) : '';
     g.style.filter = it.blur ? `blur(${it.blur}px)` : '';
-    const sig = `${it.material || ''}|${it.shape || ''}|${it.w}|${it.h}|${it.fill || ''}|${it.color || ''}|${it.stroke || ''}|${it.strokeWidth || ''}|${it.fillOpacity ?? ''}|${it.container ? 1 : 0}|${stroke}`;
+    const sig = `${it.material || ''}|${it.shape || ''}|${it.w}|${it.h}|${it.fill || ''}|${it.color || ''}|${it.stroke || ''}|${it.strokeWidth || ''}|${it.fillOpacity ?? ''}|${it.container ? 1 : 0}|${stroke}|${it.img ? `${it.img.length}:${it.img.slice(-24)}` : 0}:${it.imgFit || ''}:${it.imgW || ''}x${it.imgH || ''}`;
     if (g.dataset.sig !== sig) {
       g.innerHTML = boxShapeMarkup(it, stroke);
       g.dataset.sig = sig;
@@ -2351,6 +2403,81 @@ function syncAlignButtons(align) {
   }
 }
 
+function renderShapeFillRow(item) {
+  const can = item?.type === 'box' && !item.material;
+  shapeFillRow.hidden = !can;
+  if (!can) return;
+  shapeFillThumb.style.backgroundImage = dialogFill?.img ? `url("${dialogFill.img}")` : '';
+  shapeFillNote.textContent = dialogFill?.img
+    ? `Image ${dialogFill.imgW || '?'}×${dialogFill.imgH || '?'} px behind the label.`
+    : 'No image behind this label.';
+  shapeFillFit.value = dialogFill?.fit || 'fill';
+  shapeFillFit.disabled = !dialogFill?.img;
+  shapeFillClear.disabled = !dialogFill?.img;
+}
+
+function readImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('read failed'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function useShapeImageFile(file) {
+  if (!file || !String(file.type).startsWith('image/')) return setStatus('That file is not an image.');
+  let meta;
+  try {
+    meta = await normaliseImage(await readImageFile(file));
+  } catch {
+    return setStatus('That image could not be read.');
+  }
+  if (editDialog.open && shapeImageOwner === 'dialog' && editTarget) {
+    dialogFill = { img: meta.src, imgW: meta.w, imgH: meta.h, fit: dialogFill?.fit || 'fill' };
+    dialogFillDirty = true;
+    renderShapeFillRow(editTarget);
+    return;
+  }
+  const it = itemById(shapeImageOwner);
+  if (!it || it.type !== 'box' || it.material) return;
+  pushUndo();
+  it.img = meta.src;
+  it.imgW = meta.w;
+  it.imgH = meta.h;
+  it.imgFit = it.imgFit || 'fill';
+  save();
+  render();
+  setStatus('Image placed behind the shape — right-click to stretch, tile or fit it.');
+}
+
+function chooseShapeImage(owner) {
+  shapeImageOwner = owner;
+  shapeImageInput.value = '';
+  shapeImageInput.click();
+}
+
+function setShapeImageFit(it, fit) {
+  if (!it?.img) return;
+  pushUndo();
+  it.imgFit = fit;
+  save();
+  render();
+  setStatus(`Shape image set to ${fit === 'fill' ? 'fill (crop)' : fit === 'whole' ? 'whole image' : fit === 'centre' ? 'centre at size' : fit}.`);
+}
+
+function clearShapeImage(it) {
+  if (!it?.img) return;
+  pushUndo();
+  delete it.img;
+  delete it.imgW;
+  delete it.imgH;
+  delete it.imgFit;
+  save();
+  render();
+  setStatus('Shape image removed.');
+}
+
 function openEditDialog(item) {
   if (!item || !['note', 'box', 'text'].includes(item.type)) return;
   editTarget = item;
@@ -2407,6 +2534,11 @@ function openEditDialog(item) {
   rteList.disabled = item.type !== 'box';
   editDialog.dataset.ink = item.ink || '';
   buildRteInks(item);
+  dialogFill = item.type === 'box' && !item.material && item.img
+    ? { img: item.img, imgW: item.imgW, imgH: item.imgH, fit: item.imgFit || 'fill' }
+    : null;
+  dialogFillDirty = false;
+  renderShapeFillRow(item);
   editDialog.showModal();
   if (richMode) {
     editRich.focus();
@@ -2460,6 +2592,19 @@ function applyEditDialog() {
     else delete item.rich;
     setItemField(item, 'list', type === 'box' ? (rteList.value || null) : null);
     setItemField(item, 'fontSize', size === base ? null : size);
+    if (!item.material && dialogFillDirty) {
+      if (dialogFill?.img) {
+        item.img = dialogFill.img;
+        item.imgW = dialogFill.imgW;
+        item.imgH = dialogFill.imgH;
+        item.imgFit = dialogFill.fit || 'fill';
+      } else {
+        delete item.img;
+        delete item.imgW;
+        delete item.imgH;
+        delete item.imgFit;
+      }
+    }
   }
   if (type === 'text' && !words.trim()) {
     board().items = board().items.filter((i) => i.id !== item.id);
@@ -4555,6 +4700,11 @@ function menuGroupsAt(p, itemEl) {
     groups.push([
       { label: 'Edit label', hint: 'Double-click', action: () => beginLabelEdit(boxEls.get(target.id), target) },
       { label: 'Edit in dialog…', hint: 'Formatting', action: () => openEditDialog(target) },
+      ...(target.material ? [] : [{
+        label: target.img ? 'Change shape image…' : 'Fill shape with image…',
+        hint: 'Image',
+        action: () => { closeMenu(); chooseShapeImage(target.id); },
+      }]),
       {
         label: target.container ? '☑ Hold what’s inside' : '☐ Hold what’s inside',
         hint: 'Group',
@@ -4568,6 +4718,21 @@ function menuGroupsAt(p, itemEl) {
       },
       { label: 'Colour…', hint: colourHint(), action: openColourForSelection },
     ]);
+    if (target.img && !target.material) {
+      groups.push([
+        ['fill', 'Image: fill (crop)'],
+        ['stretch', 'Image: stretch'],
+        ['whole', 'Image: whole image'],
+        ['tile', 'Image: tile'],
+        ['centre', 'Image: centre at size'],
+      ].map(([fit, label]) => ({
+        label,
+        hint: target.imgFit === fit ? '✓' : '',
+        action: () => { closeMenu(); setShapeImageFit(target, fit); },
+      })).concat([
+        { label: 'Remove shape image', danger: true, action: () => { closeMenu(); clearShapeImage(target); } },
+      ]));
+    }
   } else {
     groups.push([
       { label: 'Write here', hint: 'W', action: () => createTextAt(p, true) },
@@ -4753,9 +4918,10 @@ function slug(text) {
 async function loadItemImages(items) {
   const images = new Map();
   for (const it of items) {
-    if (it.type !== 'image') continue;
+    const src = it.type === 'image' ? it.src : it.type === 'box' ? it.img : null;
+    if (!src) continue;
     const img = new Image();
-    img.src = it.src;
+    img.src = src;
     try {
       await img.decode();
     } catch {
@@ -4764,6 +4930,34 @@ async function loadItemImages(items) {
     images.set(it.id, img);
   }
   return images;
+}
+
+function paintImageFit(ctx, img, it) {
+  const w = it.w;
+  const h = it.h;
+  const iw = img.width || 1;
+  const ih = img.height || 1;
+  const fit = ['stretch', 'fill', 'whole', 'tile', 'centre'].includes(it.imgFit) ? it.imgFit : 'fill';
+  if (fit === 'stretch') {
+    ctx.drawImage(img, 0, 0, w, h);
+  } else if (fit === 'fill' || fit === 'whole') {
+    const scale = fit === 'fill' ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  } else if (fit === 'centre') {
+    const scale = Math.min(1, w / iw, h / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+  } else {
+    const scale = Math.min(1, 140 / Math.max(iw, ih));
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.fillStyle = ctx.createPattern(img, 'repeat');
+    ctx.fillRect(0, 0, w / scale, h / scale);
+    ctx.restore();
+  }
 }
 
 function paintItems(ctx, b, items, images) {
@@ -4786,20 +4980,44 @@ function paintItems(ctx, b, items, images) {
     ctx.lineWidth = 2.4;
     ctx.strokeStyle = stroke;
     ctx.lineJoin = 'round';
-    const outline = roughRectPoints(it.x, it.y, it.w, it.h, it.id);
-    ctx.beginPath();
-    outline.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
-    ctx.fill();
-    ctx.stroke();
-    const second = roughRectPoints(it.x + 1.2, it.y - 1.4, it.w, it.h, `${it.id}-b`);
-    ctx.globalAlpha = 0.4;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    second.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-    ctx.closePath();
-    ctx.stroke();
+    const picture = images.get(it.id);
+    if (it.shape) {
+      ctx.translate(it.x, it.y);
+      const path = new Path2D(flowPath(it.shape, it.w, it.h));
+      if (picture && picture.width) {
+        ctx.save();
+        ctx.clip(path);
+        paintImageFit(ctx, picture, it);
+        ctx.restore();
+      }
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fill(path);
+      ctx.stroke(path);
+    } else {
+      if (picture && picture.width) {
+        ctx.save();
+        ctx.translate(it.x, it.y);
+        ctx.beginPath();
+        ctx.rect(0, 0, it.w, it.h);
+        ctx.clip();
+        paintImageFit(ctx, picture, it);
+        ctx.restore();
+      }
+      const outline = roughRectPoints(it.x, it.y, it.w, it.h, it.id);
+      ctx.beginPath();
+      outline.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      ctx.fill();
+      ctx.stroke();
+      const second = roughRectPoints(it.x + 1.2, it.y - 1.4, it.w, it.h, `${it.id}-b`);
+      ctx.globalAlpha = 0.4;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      second.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath();
+      ctx.stroke();
+    }
     ctx.restore();
 
     if (it.label) {
@@ -5064,6 +5282,34 @@ function svgLines(text, max) {
   return lines;
 }
 
+// Paper lines, grids and punch holes for the material sheets, shared by the
+// SVG export. The board draws these in CSS; this keeps the export in step.
+function materialPaperSvg(it, holeColour) {
+  const bits = [];
+  const line = (x1, y1, x2, y2, stroke, width, opacity) => bits.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="${width}" opacity="${opacity}"/>`);
+  const hole = (cx, cy, r) => bits.push(`<circle cx="${cx}" cy="${cy}" r="${r}" fill="${holeColour}" stroke="rgba(40,34,22,0.3)" stroke-width="1.2"/>`);
+  if (it.material === 'indexCard') {
+    line(0, 28, it.w, 28, '#d9534f', 1.5, 0.65);
+    for (let y = 52; y < it.h - 8; y += 24) line(0, y, it.w, y, '#6ea5e1', 1, 0.4);
+  } else if (it.material === 'punched3') {
+    line(62, 0, 62, it.h, '#d9534f', 1.4, 0.45);
+    for (let y = 24; y < it.h; y += 25) line(0, y, it.w, y, '#6ea5e1', 1, 0.35);
+    for (const p of [0.22, 0.5, 0.78]) hole(24, it.h * p, 6.5);
+  } else if (it.material === 'punched2') {
+    for (let y = 26; y < it.h; y += 25) line(0, y, it.w, y, '#6ea5e1', 1, 0.35);
+    hole(it.w * 0.34, 20, 6.5);
+    hole(it.w * 0.66, 20, 6.5);
+  } else if (it.material === 'legalPad') {
+    line(54, 0, 54, it.h, '#d9534f', 1.4, 0.5);
+    for (let y = 26; y < it.h; y += 26) line(0, y, it.w, y, '#6ea5e1', 1, 0.4);
+    bits.push(`<rect x="0" y="0" width="${it.w}" height="13" fill="#cbb27a"/>`);
+  } else if (it.material === 'graph') {
+    for (let x = 20; x < it.w; x += 20) line(x, 0, x, it.h, '#6ea5e1', x % 100 === 0 ? 1.2 : 0.7, x % 100 === 0 ? 0.5 : 0.3);
+    for (let y = 20; y < it.h; y += 20) line(0, y, it.w, y, '#6ea5e1', y % 100 === 0 ? 1.2 : 0.7, y % 100 === 0 ? 0.5 : 0.3);
+  }
+  return bits.join('');
+}
+
 // A vector version of the board, using the same flowPath geometry the board
 // draws. It is deliberately simple: the point is a portable hand-off to
 // Illustrator, Inkscape or a slide, not a full SVG SceneGraph.
@@ -5093,7 +5339,13 @@ function boardSvg(only = null) {
           ? 'rgba(215,238,255,0.26)'
           : it.material === 'indexCard'
             ? '#fffdf8'
-            : (isTransparent ? 'none' : (it.fill || (it.color ? palette(it.color).bg : 'none')));
+            : it.material === 'legalPad'
+              ? '#fffbe0'
+              : it.material === 'graph'
+                ? '#fffdf8'
+                : it.material === 'punched2' || it.material === 'punched3'
+                  ? '#fffdf8'
+                  : (isTransparent ? 'none' : (it.fill || (it.color ? palette(it.color).bg : 'none')));
       const stroke = it.material === 'film'
         ? '#0078d4'
         : it.material === 'tracing'
@@ -5108,17 +5360,14 @@ function boardSvg(only = null) {
       if (it.shape && FLOW_SHAPES[it.shape]) {
         const d = flowPath(it.shape, it.w, it.h);
         if (hasColor) out.push(`<path d="${d}" fill="none" stroke="${traceColor}" stroke-width="${round1(width + 1.8)}" stroke-linejoin="round"${it.container ? ' stroke-dasharray="7 5"' : ''}/>`);
-        out.push(`<path d="${d}" fill="${fill}"${opacity} stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${it.container ? ' stroke-dasharray="7 5"' : ''}/>`);
+        out.push(shapeImageSvg(it, d));
+        out.push(`<path d="${d}" fill="${it.img ? 'none' : fill}"${opacity} stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"${it.container ? ' stroke-dasharray="7 5"' : ''}/>`);
       } else {
         const dash = (it.container || (it.material === 'tracing' && !it.ripped)) ? ' stroke-dasharray="7 5"' : '';
         if (hasColor) out.push(`<rect x="0" y="0" width="${it.w}" height="${it.h}" rx="4" fill="none" stroke="${traceColor}" stroke-width="${round1(width + 1.8)}"${dash}/>`);
-        out.push(`<rect x="0" y="0" width="${it.w}" height="${it.h}" rx="4" fill="${fill}"${opacity} stroke="${stroke}" stroke-width="${width}"${dash}/>`);
-        if (it.material === 'indexCard') {
-          out.push(`<line x1="0" y1="28" x2="${it.w}" y2="28" stroke="#d9534f" stroke-width="1.5" opacity="0.65"/>`);
-          for (let ly = 52; ly < it.h - 8; ly += 24) {
-            out.push(`<line x1="0" y1="${ly}" x2="${it.w}" y2="${ly}" stroke="#6ea5e1" stroke-width="1" opacity="0.4"/>`);
-          }
-        }
+        out.push(shapeImageSvg(it, `M 0 0 H ${it.w} V ${it.h} H 0 Z`));
+        out.push(`<rect x="0" y="0" width="${it.w}" height="${it.h}" rx="4" fill="${it.img ? 'none' : fill}"${opacity} stroke="${stroke}" stroke-width="${width}"${dash}/>`);
+        if (it.material) out.push(materialPaperSvg(it, surface.bg));
       }
       if (it.label) {
         const pad = it.shape
@@ -5978,6 +6227,23 @@ imageInput.addEventListener('change', () => {
   imageInput.value = '';
 });
 
+shapeImageInput.addEventListener('change', () => {
+  const file = shapeImageInput.files?.[0];
+  if (file) useShapeImageFile(file);
+  shapeImageInput.value = '';
+});
+shapeFillChoose.addEventListener('click', () => chooseShapeImage('dialog'));
+shapeFillFit.addEventListener('change', () => {
+  if (!dialogFill?.img) return;
+  dialogFill.fit = shapeFillFit.value;
+  dialogFillDirty = true;
+});
+shapeFillClear.addEventListener('click', () => {
+  dialogFill = null;
+  dialogFillDirty = true;
+  if (editTarget) renderShapeFillRow(editTarget);
+});
+
 $('#more').addEventListener('click', () => {
   const r = $('#more').getBoundingClientRect();
   openMenu(r.right - 230, r.bottom + 6, [
@@ -6465,6 +6731,18 @@ function addMaterial(kind, colorId) {
       id: uid(), type: 'box', material: 'indexCard',
       x: Math.round(c.x - 130), y: Math.round(c.y - 82), w: 260, h: 164,
       label: 'Index card',
+    };
+  } else if (['punched3', 'punched2', 'legalPad'].includes(kind)) {
+    it = {
+      id: uid(), type: 'box', material: kind,
+      x: Math.round(c.x - 150), y: Math.round(c.y - 190), w: 300, h: 380,
+      label: kind === 'punched3' ? '3-hole paper' : kind === 'punched2' ? '2-hole paper' : 'Legal pad',
+    };
+  } else if (kind === 'graph') {
+    it = {
+      id: uid(), type: 'box', material: 'graph',
+      x: Math.round(c.x - 150), y: Math.round(c.y - 150), w: 300, h: 300,
+      label: 'Graph paper',
     };
   } else {
     it = {

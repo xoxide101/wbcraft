@@ -212,6 +212,10 @@ export function initStudioDock(ctx) {
       { kind: 'tracing', name: 'Tracing Paper', sub: 'Rippable / Trimmable', cls: 'mat-tracing' },
       { kind: 'film', name: 'Clear Film', sub: 'Acetate Overlay', cls: 'mat-film' },
       { kind: 'indexCard', name: 'Index Card', sub: 'Ruled 3×5 Card', cls: 'mat-index' },
+      { kind: 'punched3', name: '3-Hole Paper', sub: 'US Letter · Ruled', cls: 'mat-punched3' },
+      { kind: 'punched2', name: '2-Hole Paper', sub: 'A4 · Top Punch', cls: 'mat-punched2' },
+      { kind: 'legalPad', name: 'Legal Pad', sub: 'Yellow · Ruled', cls: 'mat-legal' },
+      { kind: 'graph', name: 'Graph Paper', sub: '1 cm Squares', cls: 'mat-graph' },
       { kind: 'frame', name: 'Group Frame', sub: 'Container Box', cls: 'mat-frame' },
       { kind: 'text', name: 'Board Text', sub: 'Write Anywhere (W)', cls: 'mat-text' },
     ];
@@ -533,6 +537,10 @@ export function initStudioDock(ctx) {
       else if (lead.material === 'tracing') preview = '<span class="fc-mat-swatch mat-tracing"></span>';
       else if (lead.material === 'film') preview = '<span class="fc-mat-swatch mat-film"></span>';
       else if (lead.material === 'indexCard') preview = '<span class="fc-mat-swatch mat-index"></span>';
+      else if (lead.material === 'punched3') preview = '<span class="fc-mat-swatch mat-punched3"></span>';
+      else if (lead.material === 'punched2') preview = '<span class="fc-mat-swatch mat-punched2"></span>';
+      else if (lead.material === 'legalPad') preview = '<span class="fc-mat-swatch mat-legal"></span>';
+      else if (lead.material === 'graph') preview = '<span class="fc-mat-swatch mat-graph"></span>';
       else if (lead.shape) preview = stencilPreview(lead.shape, 46, 28);
       else if (lead.type === 'note') {
         const pal = PALETTE.find((p) => p.id === lead.color) || PALETTE[0];

@@ -7,7 +7,7 @@
     <meta name="description" content="A local-first idea board: write notes, circle them, drag them into boxes and link ideas together." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c20" />
-    <link rel="stylesheet" href="./app.css?v=54" />
+    <link rel="stylesheet" href="./app.css?v=58" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c20'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body data-surface="white" data-tool="select" data-sheet="base" data-tracing="0" data-film="0">
@@ -248,6 +248,7 @@
 
     <div id="menu" class="menu" role="menu" aria-label="Actions" hidden></div>
     <input id="image-input" type="file" accept="image/*" hidden />
+    <input id="shape-image-input" type="file" accept="image/*" hidden />
     <input id="board-input" type="file" accept="application/json,.json,.vsdx,application/vnd.ms-visio.drawing" hidden />
 
     <dialog id="visio-dialog">
@@ -284,6 +285,22 @@
         </div>
         <textarea id="edit-text" rows="9" spellcheck="false" placeholder="Write it here…"></textarea>
         <div id="edit-rich" class="rte-area" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Box label" hidden></div>
+        <div class="shape-fill" id="shape-fill-row" hidden>
+          <span class="shape-fill-thumb" id="shape-fill-thumb" aria-hidden="true"></span>
+          <div class="shape-fill-copy">
+            <strong>Shape image</strong>
+            <small id="shape-fill-note">No image behind this label.</small>
+          </div>
+          <button type="button" class="btn ghost" id="shape-fill-choose">Choose image…</button>
+          <label class="rte-size">Fit <select id="shape-fill-fit">
+            <option value="fill">Fill (crop)</option>
+            <option value="stretch">Stretch</option>
+            <option value="whole">Whole image</option>
+            <option value="tile">Tile</option>
+            <option value="centre">Centre at size</option>
+          </select></label>
+          <button type="button" class="btn ghost" id="shape-fill-clear">Remove</button>
+        </div>
         <menu>
           <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
           <button class="btn" id="edit-save" value="save">Save</button>
@@ -361,6 +378,6 @@
       <div class="rte-inks" id="inline-inks" role="group" aria-label="Text colour"></div>
     </div>
 
-    <script type="module" src="./js/app.js?v=101"></script>
+    <script type="module" src="./js/app.js?v=105"></script>
   </body>
 </html>
