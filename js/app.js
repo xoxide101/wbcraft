@@ -140,8 +140,10 @@ function normaliseSheets(raw, overlay) {
         ...(kind === 'board' ? {} : { shown: Boolean(s.shown), side: s.side === 'back' ? 'back' : 'front' }),
       });
     }
-    if (!out.some((s) => s.kind === 'board')) out.unshift(DEFAULT_SHEETS()[0]);
-    if (out.length) return out;
+    if (out.length) {
+      if (!out.some((s) => s.kind === 'board')) out.unshift(DEFAULT_SHEETS()[0]);
+      return out;
+    }
   }
   return DEFAULT_SHEETS().map((s) => (
     s.kind === 'board' ? s : { ...s, shown: Boolean(legacy?.[s.id]?.shown ?? overlay === s.id) }
@@ -343,6 +345,14 @@ function escapeHtml(text) {
 function normaliseBoard(raw) {
   const b = raw || {};
   const sheets = normaliseSheets(b.sheets, b.overlay);
+  const items = Array.isArray(b.items)
+    ? b.items
+      .filter((it) => it && it.type && (it.type !== 'image' || typeof it.src === 'string'))
+      .map((it) => (sheets.some((s) => s.id === it.layer) ? it : { ...it, layer: undefined }))
+    : [];
+  // A blank board opens with the paper and film off. Boards with content keep
+  // whatever layer switches their maker chose.
+  if (!items.length) for (const sheet of sheets) if (sheet.kind !== 'board') sheet.shown = false;
   return {
     id: b.id || uid(),
     name: typeof b.name === 'string' && b.name.trim() ? b.name : 'Untitled board',
@@ -355,11 +365,7 @@ function normaliseBoard(raw) {
     },
     sheet: sheets.some((s) => s.id === b.sheet) ? b.sheet : 'base',
     sheets,
-    items: Array.isArray(b.items)
-      ? b.items
-        .filter((it) => it && it.type && (it.type !== 'image' || typeof it.src === 'string'))
-        .map((it) => (sheets.some((s) => s.id === it.layer) ? it : { ...it, layer: undefined }))
-      : [],
+    items,
   };
 }
 
@@ -692,7 +698,7 @@ function arrowEnds(a) {
   return null;
 }
 
-function contentBounds(only = null) {
+function contentBounds(only = null, includeHidden = false) {
   let minX = Infinity;
   let minY = Infinity;
   let maxX = -Infinity;
@@ -705,7 +711,7 @@ function contentBounds(only = null) {
   };
   for (const it of board().items) {
     if (only && !only.has(it.id)) continue;
-    if (!sheetShown(layerOf(it))) continue;
+    if (!includeHidden && !sheetShown(layerOf(it))) continue;
     if (it.type === 'note' || it.type === 'box' || it.type === 'text' || it.type === 'image' || it.type === 'trace') {
       if (it.type === 'box' && Number(it.angle)) {
         const angle = (Number(it.angle) * Math.PI) / 180;
@@ -812,8 +818,14 @@ function applyView() {
   if (detachBtn) {
     detachBtn.disabled = layer === 'base' || !b.items.some((it) => layerOf(it) === layer);
   }
+  const sheetItems = b.items.filter((it) => layerOf(it) === layer).length;
+  const commitBtn = $('#sheet-commit');
+  if (commitBtn) commitBtn.disabled = layer === 'base' || !sheetItems;
   const snapBtn = $('#sheet-snapshot');
-  if (snapBtn) snapBtn.disabled = layer === 'base' || !layerBounds(layer);
+  if (snapBtn) {
+    const sources = layer === 'tracing' ? ['base'] : layer === 'film' ? ['base', 'tracing'] : [];
+    snapBtn.disabled = !sources.some((id) => b.items.some((it) => layerOf(it) === id));
+  }
 }
 
 function render() {
@@ -934,19 +946,26 @@ function renderSheetTabs(b) {
       btn.setAttribute('role', 'tab');
       btn.dataset.sheet = sheet.id;
       btn.addEventListener('click', () => {
-        const s = sheetOf(board(), sheet.id);
+        const s = sheetOf(board(), btn.dataset.sheet);
         if (!s) return;
         // A tab also brings its sheet into view: choosing a hidden sheet shows it.
         if (s.kind !== 'board' && !s.shown) s.shown = true;
         setSheet(s.id);
       });
-      btn.addEventListener('dblclick', () => renameSheet(sheet.id));
+      btn.addEventListener('dblclick', () => renameSheet(btn.dataset.sheet));
+      btn.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        openSheetMenu(btn.dataset.sheet, ev.clientX, ev.clientY);
+      });
       sheetTabsEl.appendChild(btn);
     }
   }
+  let tabIndex = 0;
   for (const btn of sheetTabsEl.children) {
-    const sheet = sheetOf(b, btn.dataset.sheet);
+    const sheet = b.sheets[tabIndex];
+    tabIndex += 1;
     if (!sheet) continue;
+    btn.dataset.sheet = sheet.id;
     const displayName = sheet.kind !== 'board' && sheet.side === 'back' ? `${sheet.name} (Back)` : sheet.name;
     if (btn.textContent !== displayName) btn.textContent = displayName;
     const on = sheet.id === b.sheet;
@@ -3063,6 +3082,120 @@ function commitSheetToBoard(fromLayer, move = false) {
   render();
 }
 
+// Turn a set of marks into one transparent picture object. This is the "merge"
+// step: a sheet or a selection can keep its look but stop being loose items.
+// With layer "base" the picture is permanent on the board; keeping the sheet's
+// id leaves it as an overlay that can still be switched on and off.
+async function flattenItems(ids, options = {}) {
+  const b = board();
+  const wanted = [...new Set(ids || [])].filter((id) => itemById(id));
+  if (!wanted.length) {
+    setStatus('Nothing to merge here yet.');
+    return null;
+  }
+  const layer = options.layer && sheetOf(b, options.layer) ? options.layer : 'base';
+  let png;
+  try {
+    png = await itemsPng(wanted, { pad: 26 });
+  } catch {
+    setStatus('Could not merge these items into a picture.');
+    return null;
+  }
+  pushUndo();
+  if (options.remove !== false) {
+    const drop = new Set(wanted);
+    b.items = b.items.filter((it) => !drop.has(it.id));
+    for (const id of drop) forgetItem(id);
+  }
+  const image = {
+    id: uid(),
+    type: 'image',
+    src: png.dataUrl,
+    x: png.x,
+    y: png.y,
+    w: png.width,
+    h: png.height,
+    origin: { board: b.id, at: new Date().toISOString(), by: authorName() },
+  };
+  if (layer !== 'base') {
+    image.layer = layer;
+    if (sheetOf(b, layer)?.side === 'back') image.side = 'back';
+  }
+  b.items.push(image);
+  boardIndex.onAdd(b, image);
+  selection = new Set([image.id]);
+  save();
+  render();
+  const where = layer === 'base' ? 'the board' : sheetName(layer);
+  setStatus(`Merged ${png.count} item${png.count === 1 ? '' : 's'} into one picture on ${where}.`);
+  return image;
+}
+
+// The paper becomes real marks on the board; the sheet itself is hidden after.
+function makeSheetPermanent(layer = activeLayer()) {
+  const b = board();
+  if (!layer || layer === 'base') {
+    return setStatus('Pick the Tracing paper or Clear film tab first — that sheet is what becomes permanent.');
+  }
+  const sheet = sheetOf(b, layer);
+  const count = b.items.filter((it) => layerOf(it) === layer).length;
+  if (!sheet || !count) return setStatus(`Nothing on ${sheetName(layer)} to make permanent yet.`);
+  commitSheetToBoard(layer, true);
+  sheet.shown = false;
+  b.sheet = 'base';
+  selection.clear();
+  save();
+  render();
+  setStatus(`Made ${count} item${count === 1 ? '' : 's'} from ${sheet.name} permanent on the board — the sheet is hidden.`);
+}
+
+// One picture of the whole sheet. On the board it is permanent; on the sheet it
+// is an overlay that the sheet toggle still hides and shows.
+async function flattenSheet(layer = activeLayer(), options = {}) {
+  const b = board();
+  if (!layer || layer === 'base') {
+    return setStatus('Pick the Tracing paper or Clear film tab first — that sheet is what gets merged.');
+  }
+  const sheet = sheetOf(b, layer);
+  const items = b.items.filter((it) => layerOf(it) === layer);
+  if (!sheet || !items.length) return setStatus(`Nothing on ${sheetName(layer)} to merge yet.`);
+  const toBoard = Boolean(options.toBoard);
+  const merged = await flattenItems(items.map((it) => it.id), { layer: toBoard ? 'base' : layer });
+  if (!merged) return;
+  sheet.shown = !toBoard;
+  b.sheet = toBoard ? 'base' : layer;
+  save();
+  render();
+  setStatus(toBoard
+    ? `Merged ${sheet.name} into one permanent picture on the board — the sheet is hidden.`
+    : `Merged ${sheet.name} into one picture overlay — switch the sheet off to hide it.`);
+}
+
+function mergeAllSheets() {
+  const b = board();
+  const moving = b.items.filter((it) => layerOf(it) !== 'base');
+  if (!moving.length) return setStatus('The sheets are empty — there is nothing to merge into the board.');
+  pushUndo();
+  for (const it of moving) {
+    delete it.layer;
+    delete it.side;
+    forgetItem(it.id);
+  }
+  for (const sheet of b.sheets) if (sheet.kind !== 'board') sheet.shown = false;
+  b.sheet = 'base';
+  selection.clear();
+  save();
+  render();
+  setStatus(`Merged ${moving.length} item${moving.length === 1 ? '' : 's'} from every sheet onto the board.`);
+}
+
+async function flattenSelection() {
+  if (!selection.size) return setStatus('Select the section you want to merge first.');
+  const count = selection.size;
+  const merged = await flattenItems([...selection], { layer: 'base' });
+  if (merged) setStatus(`Merged ${count} selected item${count === 1 ? '' : 's'} into one picture on the board.`);
+}
+
 function carrySheetToHolder(layer) {
   const b = board();
   const sheetItems = b.items.filter((it) => layerOf(it) === layer);
@@ -3757,6 +3890,36 @@ function addBoardFromJson(raw) {
   return doc;
 }
 
+function openSheetMenu(id, clientX, clientY) {
+  const b = board();
+  const sheet = sheetOf(b, id);
+  if (!sheet) return;
+  if (sheet.kind === 'board') {
+    openMenu(clientX, clientY, [[
+      { label: 'Merge all layers into the board', action: mergeAllSheets },
+      { label: 'Export complete PNG (all layers)', action: exportComplete },
+      { label: 'Rename board…', action: renameBoard },
+    ]], sheet.name);
+    return;
+  }
+  openMenu(clientX, clientY, [
+    [
+      { label: sheet.shown ? 'Hide this sheet' : 'Show this sheet', action: () => toggleSheet(id) },
+      { label: 'Make this sheet permanent', hint: 'To board', action: () => makeSheetPermanent(id) },
+    ],
+    [
+      { label: 'Merge this sheet into one picture', hint: 'Overlay', action: () => flattenSheet(id) },
+      { label: 'Merge this sheet onto the board', hint: 'Permanent', action: () => flattenSheet(id, { toBoard: true }) },
+      { label: 'Catch what is under this sheet', hint: 'Trace', action: () => { setSheet(id); snapshotUnderlay(); } },
+      { label: 'Export this sheet as PNG', action: () => exportSheetPng(id) },
+    ],
+    [
+      { label: 'Rename sheet…', action: () => renameSheet(id) },
+      { label: 'Take this sheet off as a board', action: () => { setSheet(id); detachSheet(); } },
+    ],
+  ], sheet.name);
+}
+
 function openTabMenu(index, clientX, clientY) {
   const target = state.boards[index];
   if (!target) return;
@@ -3800,13 +3963,16 @@ function duplicateBoard(index) {
 function loadSample() {
   const fresh = sampleBoard();
   const boardDoc = normaliseBoard({ ...fresh, id: uid(), name: fresh.name || 'Sample' });
+  // A sample is a fresh start: the paper and film are there, but switched off.
+  for (const sheet of boardDoc.sheets) if (sheet.kind !== 'board') sheet.shown = false;
+  boardDoc.sheet = 'base';
   state.boards.push(boardDoc);
   state.active = state.boards.length - 1;
   selection.clear();
   save();
   render();
   fitView();
-  setStatus('Sample loaded — build on it, save it as JSON, or clear it.');
+  setStatus('Sample loaded — tracing paper and clear film are off; switch them on under the board when you need them.');
 }
 
 function clearBoard() {
@@ -4782,6 +4948,7 @@ function menuGroupsAt(p, itemEl) {
   if (clipboard.length) actions.push({ label: 'Paste here', hint: '⌘V', action: pasteClipboard });
   if (sel.length) actions.push({ label: sel.length > 1 ? `Duplicate ${sel.length} items` : 'Duplicate', hint: '⌘D', action: duplicate });
   if (sel.length) actions.push({ label: 'Copy as items (JSON)', action: shareSelection });
+  if (sel.length) actions.push({ label: sel.length > 1 ? `Merge ${sel.length} items into one picture` : 'Merge into one picture', hint: 'Section', action: flattenSelection });
   if (sel.length) actions.push({ label: 'Export selection as PNG', action: exportSelection });
   if (sel.length) {
     const layers = new Set(sel.map((it) => it.layer || 'base'));
@@ -5242,10 +5409,11 @@ function paintItems(ctx, b, items, images) {
 
 // One picture of the board, as a data URL, for the Export button and for
 // window.CraftBoard.run('export').
-async function boardPng(ids = null) {
+async function boardPng(ids = null, options = {}) {
   const b = board();
   const only = Array.isArray(ids) && ids.length ? new Set(ids) : null;
-  const bounds = contentBounds(only);
+  const includeHidden = Boolean(options.includeHidden);
+  const bounds = contentBounds(only, includeHidden);
   if (!bounds) throw new Error(only ? 'nothing selected to export' : 'nothing on this board to export yet');
 
   const pad = 70;
@@ -5266,13 +5434,57 @@ async function boardPng(ids = null) {
   drawDots(ctx, bounds, pad, b.surface);
   if (b.surface === 'cork') drawCork(ctx, bounds, pad, w, h);
 
-  // hidden sheets stay out of the export, just as they are out of sight
-  const exportItems = b.items.filter((it) => sheetShown(layerOf(it)) && (!only || only.has(it.id)));
+  // A merged export keeps hidden sheets out, just as they are out of sight.
+  // A complete export passes includeHidden so every layer is in the picture.
+  const exportItems = b.items.filter((it) => (includeHidden || sheetShown(layerOf(it))) && (!only || only.has(it.id)));
 
   const imageSources = await loadItemImages(exportItems);
   paintItems(ctx, b, exportItems, imageSources);
 
-  return { dataUrl: canvas.toDataURL('image/png'), width: w, height: h, name: `${slug(b.name)}${only ? '-selection' : ''}.png` };
+  const suffix = only ? '-selection' : includeHidden ? '-complete' : '';
+  return { dataUrl: canvas.toDataURL('image/png'), width: w, height: h, name: `${slug(b.name)}${suffix}.png` };
+}
+
+// A transparent picture of just some items, with no board surface behind it.
+// Flattening a sheet or a selection uses this: the old marks become one image
+// object, so they can be moved, hidden or committed as a unit.
+async function itemsPng(ids, options = {}) {
+  const b = board();
+  const only = new Set((ids || []).filter((id) => itemById(id)));
+  if (!only.size) throw new Error('nothing selected to merge');
+  const bounds = contentBounds(only, true);
+  if (!bounds) throw new Error('nothing selected to merge');
+  const pad = Math.max(0, Number(options.pad ?? 26));
+  const w = Math.max(32, Math.round(bounds.w + pad * 2));
+  const h = Math.max(32, Math.round(bounds.h + pad * 2));
+  const dpr = Math.min(2, 1600 / Math.max(w, h));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(w * dpr));
+  canvas.height = Math.max(1, Math.round(h * dpr));
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.translate(-(bounds.x - pad), -(bounds.y - pad));
+  const items = b.items.filter((it) => only.has(it.id));
+  paintItems(ctx, b, items, await loadItemImages(items));
+  let dataUrl = canvas.toDataURL('image/png');
+  // Sync keeps image sources below 4 MB; a very detailed sheet can pass that
+  // even at 1600 px, so shrink the pixels rather than truncate the PNG.
+  if (dataUrl.length > 3500000) {
+    const ratio = Math.sqrt(3500000 / dataUrl.length);
+    const small = document.createElement('canvas');
+    small.width = Math.max(1, Math.round(canvas.width * ratio));
+    small.height = Math.max(1, Math.round(canvas.height * ratio));
+    small.getContext('2d').drawImage(canvas, 0, 0, small.width, small.height);
+    dataUrl = small.toDataURL('image/png');
+  }
+  return {
+    dataUrl,
+    width: w,
+    height: h,
+    x: Math.round(bounds.x - pad),
+    y: Math.round(bounds.y - pad),
+    count: items.length,
+  };
 }
 
 function svgEscape(value) {
@@ -5327,9 +5539,10 @@ function materialPaperSvg(it, holeColour) {
 // A vector version of the board, using the same flowPath geometry the board
 // draws. It is deliberately simple: the point is a portable hand-off to
 // Illustrator, Inkscape or a slide, not a full SVG SceneGraph.
-function boardSvg(only = null) {
+function boardSvg(only = null, options = {}) {
   const b = board();
-  const bounds = contentBounds(only);
+  const includeHidden = Boolean(options.includeHidden);
+  const bounds = contentBounds(only, includeHidden);
   if (!bounds) return null;
   const pad = 48;
   const x = bounds.x - pad;
@@ -5341,7 +5554,7 @@ function boardSvg(only = null) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}" viewBox="${Math.round(x)} ${Math.round(y)} ${Math.round(w)} ${Math.round(h)}">`,
     `<rect x="${Math.round(x)}" y="${Math.round(y)}" width="${Math.round(w)}" height="${Math.round(h)}" fill="${surface.bg}"/>`,
   ];
-  const items = b.items.filter((it) => sheetShown(layerOf(it)) && (!only || only.has(it.id)));
+  const items = b.items.filter((it) => (includeHidden || sheetShown(layerOf(it))) && (!only || only.has(it.id)));
 
   for (const it of items) {
     if (it.type === 'box') {
@@ -5514,7 +5727,43 @@ async function exportSelection() {
   setStatus(`Exported ${png.width}×${png.height} PNG of the selection.`);
 }
 
-// The sheets are transparent, so a snapshot is a picture of what shows through
+// Complete leaves nothing out, including sheets that are switched off. Merged
+// is the normal picture of what is visible; section export is above.
+async function exportComplete() {
+  let png;
+  try {
+    png = await boardPng(null, { includeHidden: true });
+  } catch {
+    return setStatus('Nothing on this board to export yet.');
+  }
+  const a = document.createElement('a');
+  a.href = png.dataUrl;
+  a.download = `wbcraft-${png.name}`;
+  a.click();
+  setStatus(`Exported the complete board — all layers, ${png.width}×${png.height} PNG.`);
+}
+
+async function exportSheetPng(layer = activeLayer()) {
+  const b = board();
+  if (!layer || layer === 'base') {
+    return setStatus('Pick the Tracing paper or Clear film tab first — that sheet is what gets exported.');
+  }
+  const items = b.items.filter((it) => layerOf(it) === layer);
+  if (!items.length) return setStatus(`Nothing on ${sheetName(layer)} to export yet.`);
+  let png;
+  try {
+    png = await itemsPng(items.map((it) => it.id), { pad: 26 });
+  } catch {
+    return setStatus(`Could not export ${sheetName(layer)}.`);
+  }
+  const a = document.createElement('a');
+  a.href = png.dataUrl;
+  a.download = `wbcraft-${slug(b.name)}-${slug(sheetName(layer))}.png`;
+  a.click();
+  setStatus(`Exported ${sheetName(layer)} alone — transparent, ${png.width}×${png.height} PNG.`);
+}
+
+// The sheets are transparent, so a snapshot is a picture of what lies under
 // the active one. It lands as an image on that sheet: two layers only, and the
 // picture travels wherever the sheet goes.
 const SNAPSHOT_BELOW = { tracing: ['base'], film: ['base', 'tracing'] };
@@ -5525,10 +5774,12 @@ async function snapshotUnderlay() {
   if (layer === 'base') {
     return setStatus('Pick the Tracing or Film tab first — the snapshot is what shows through it.');
   }
-  const bounds = layerBounds(layer);
-  if (!bounds) return setStatus(`Nothing on the ${sheetName(layer)} yet — write or draw on it first.`);
   const under = b.items.filter((it) => SNAPSHOT_BELOW[layer].includes(layerOf(it)) && sheetShown(layerOf(it)));
   if (!under.length) return setStatus('There is nothing under this sheet to catch yet.');
+  // Frame the picture on what is underneath, so the sheet can be empty when it
+  // catches the board — that is what makes it useful for tracing.
+  const bounds = contentBounds(new Set(under.map((it) => it.id)), true) || layerBounds(layer);
+  if (!bounds) return setStatus('There is nothing under this sheet to catch yet.');
 
   const pad = 26;
   const w = Math.max(80, Math.round(bounds.w + pad * 2));
@@ -5562,7 +5813,7 @@ async function snapshotUnderlay() {
   selection = new Set([item.id]);
   save();
   render();
-  setStatus(`Snapshot of what is under the ${sheetName(layer)} — it sits on the sheet and travels with it.`);
+  setStatus(`Caught what is under the ${sheetName(layer)} as one picture on the sheet — make the sheet permanent when you are done.`);
 }
 
 // ------------------------------------------------------------------ boards
@@ -6223,6 +6474,7 @@ for (const btn of document.querySelectorAll('.sheet-eye')) {
 }
 $('#sheet-detach').addEventListener('click', detachSheet);
 $('#sheet-snapshot').addEventListener('click', snapshotUnderlay);
+$('#sheet-commit').addEventListener('click', () => makeSheetPermanent());
 
 $('#insert-image').addEventListener('click', () => {
   imageInput.value = '';
@@ -6260,6 +6512,19 @@ shapeFillClear.addEventListener('click', () => {
 
 $('#more').addEventListener('click', () => {
   const r = $('#more').getBoundingClientRect();
+  const layer = activeLayer();
+  const layerMenu = layer === 'base'
+    ? [
+      { label: 'Merge all layers into the board', action: mergeAllSheets },
+    ]
+    : [
+      { label: 'Make this sheet permanent', hint: 'To board', action: () => makeSheetPermanent(layer) },
+      { label: 'Merge this sheet into one picture', hint: 'Overlay', action: () => flattenSheet(layer) },
+      { label: 'Merge this sheet onto the board', hint: 'Permanent', action: () => flattenSheet(layer, { toBoard: true }) },
+      { label: 'Catch what is under this sheet', hint: 'Trace', action: snapshotUnderlay },
+      { label: 'Export this sheet as PNG', action: () => exportSheetPng(layer) },
+      { label: 'Merge all layers into the board', action: mergeAllSheets },
+    ];
   openMenu(r.right - 230, r.bottom + 6, [
     [
       { label: 'Brain dump…', action: () => { dumpText.value = ''; dumpDialog.showModal(); dumpText.focus(); } },
@@ -6267,16 +6532,20 @@ $('#more').addEventListener('click', () => {
       { label: 'Link an image…', action: linkImage },
     ],
     [
+      { label: 'Export merged PNG (visible)', action: exportPng },
+      { label: 'Export complete PNG (all layers)', action: exportComplete },
+      { label: 'Export board as SVG…', action: exportSvg },
+    ],
+    layerMenu,
+    [
       { label: 'Load sample board', action: loadSample },
       { label: 'Save board as JSON…', action: saveBoardFile },
-      { label: 'Export board as SVG…', action: exportSvg },
       { label: 'Open board or Visio file…', action: () => { boardInput.value = ''; boardInput.click(); } },
       { label: 'Clear this board', action: clearBoard },
     ],
     [
       { label: 'Rename board…', action: renameBoard },
       { label: 'Duplicate board', action: () => duplicateBoard(state.active) },
-      { label: 'Snapshot what is under this sheet', action: snapshotUnderlay },
       { label: 'Take this sheet off as a board', action: detachSheet },
       { label: 'Close board', action: deleteBoard },
     ],
@@ -7006,6 +7275,12 @@ proTools = initProTools({
   },
   addNewSheet: () => addSheet(),
   commitSheetToBoard,
+  makeSheetPermanent,
+  flattenSheet,
+  flattenSelection,
+  flattenItems,
+  mergeAllSheets,
+  itemsPng,
   carrySheetToHolder,
   onUndo: undo,
   onRedo: redo,
@@ -7079,6 +7354,12 @@ installCommands({
   copySelectionToSheet,
   moveSelectionToSheet,
   commitSheetToBoard,
+  makeSheetPermanent,
+  flattenSheet,
+  flattenSelection,
+  flattenItems,
+  mergeAllSheets,
+  itemsPng,
   carrySheetToHolder,
   select: selectIds,
   setLayer: setItemLayer,

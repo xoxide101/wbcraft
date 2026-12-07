@@ -3,6 +3,26 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.19.0
+
+- **Papers start off.** New boards and the sample open with the tracing paper
+  and clear film switched off; their tabs and marks are still there when needed.
+- **Trace without committing.** Marks and snapshots stay on their sheet. **Snap**
+  now frames what is underneath, so an empty sheet can catch the board as one
+  picture and draw over a fixed view.
+- **Make it permanent.** Right-click a sheet tab for *Make this sheet permanent*
+  (move its marks to the board), *Merge this sheet into one picture* (a single
+  overlay that still follows the sheet switch) or *Merge this sheet onto the
+  board* (one permanent picture). The same actions live under `⋯` while a sheet
+  is active, and *Merge all layers into the board* combines every sheet.
+- **Merge sections.** Select any mix of marks and *Merge into one picture* from
+  the right-click menu; they become one image object on the board.
+- **Complete, merged and section exports.** `⋯` exports a merged PNG of what is
+  visible, a complete PNG of every layer (including switched-off sheets) or SVG;
+  a sheet can be exported alone as a transparent PNG. Commands gain
+  `sheet.commit`, `sheet.flatten`, `sheet.export`, `merge.layers`,
+  `merge.selection`, and `export`/`svg` accept `includeHidden`.
+
 ## 0.18.0
 
 - **The everything board.** The built-in sample is now a 112-item showcase on

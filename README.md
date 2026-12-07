@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.18.0.
+changes; the current one is 0.19.0.
 
-Pin a version instead: [0.18.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.18.0.zip),
+Pin a version instead: [0.19.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.19.0.zip),
+[0.18.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.18.0.zip),
 [0.17.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.17.0.zip),
 [0.16.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.16.0.zip),
 [0.15.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.15.1.zip),
@@ -219,10 +220,12 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   so positions and resized shapes can be placed at half the old step, while the
   pin dots stay at 26 for a calm surface. PNG export targets up to 4× density
   on normal boards (capped by a 48-megapixel budget on very large ones).
-- **Export board as SVG** from `⋯` → *Export board as SVG…* (or
-  `CraftBoard.run('svg')`). It uses the same flowchart geometry the board draws,
-  including rotated shapes and routed links, so the file opens cleanly in
-  Illustrator, Inkscape or a slide.
+- **Export options.** `⋯` now has *Export merged PNG (visible)*, *Export
+  complete PNG (all layers)* and *Export board as SVG…*. Complete includes
+  sheets that are switched off; the right-click sheet menu can export one sheet
+  alone as a transparent PNG. *Export board as SVG* uses the same flowchart
+  geometry the board draws, including rotated shapes and routed links, so the
+  file opens cleanly in Illustrator, Inkscape or a slide.
 - A box groups notes. **Combine** (G) puts the selected notes in one box;
   **Uncombine** (Shift+G) takes the notes back out as free items and removes the
   box. Both are one undo step.
@@ -230,14 +233,23 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   eraser lifts whole strokes, one undo per gesture.
 - The bottom bar is the status bar: sheets (board, tracing paper, clear film)
   on the left, the board status in the middle, zoom −/%/+/Fit on the right.
+  Tracing paper and clear film start **off** on new and sample boards.
 - A sheet is a real layer, saved with its board. The bottom bar's **Board /
   Tracing / Film** tabs pick where new notes, ink and pictures go, over or under
   the board's own work; picking a hidden sheet shows it, and the two sheet icons
-  beside the tabs switch the tracing paper and the film on and off. **Snap** keeps a picture of
-  what shows through the sheet you are on (the board, plus the tracing paper
-  under the film) as one image on that sheet, so the writing and the view it was
-  traced from can be carried together. ⧉ takes the sheet you are on off the board
-  and makes it a board of its own, ready to show and add to.
+  beside the tabs switch the tracing paper and the film on and off. **Snap**
+  catches what is under the sheet (the board, plus the tracing paper under the
+  film) as one picture on the paper, so you can trace over a fixed view while
+  the original stays untouched. ⧉ takes the sheet you are on off the board and
+  makes it a board of its own, ready to show and add to.
+- **Commit a sheet when the tracing is done.** Right-click its tab for *Make
+  this sheet permanent* (move its marks to the board), *Merge this sheet into
+  one picture* (a single overlay that the sheet switch still shows and hides),
+  or *Merge this sheet onto the board* (one permanent picture). The same actions
+  are under `⋯` while a sheet is active. Nothing leaves the sheet until you do.
+- **Merge sections.** Select any mix of marks and *Merge into one picture* from
+  the right-click menu; the selection becomes one image object on the board,
+  ready to move, resize or export.
 - Board tabs sit above the status bar: click to switch, `+` to add, right-click
   (or long-press) a tab to rename, duplicate or close it.
 - Boards travel as JSON: the `⋯` menu can **load a sample board**, **save the

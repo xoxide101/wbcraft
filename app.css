@@ -1142,6 +1142,8 @@ dialog menu {
 .sheet-group #sheet-detach:disabled { opacity: 0.35; cursor: default; }
 .sheet-group #sheet-snapshot { padding: 4px 7px; font-size: 11px; letter-spacing: 0.02em; }
 .sheet-group #sheet-snapshot:disabled { opacity: 0.35; cursor: default; }
+.sheet-group #sheet-commit { padding: 4px 7px; font-size: 11px; letter-spacing: 0.02em; }
+.sheet-group #sheet-commit:disabled { opacity: 0.35; cursor: default; }
 
 /* ---------------------------------------------------------------- pen menu */
 

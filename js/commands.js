@@ -284,6 +284,59 @@ export function installCommands(host) {
       return { sheet: sheet.id, name: sheet.name, sheets: host.board().sheets };
     },
 
+    // The three ways out of a sheet: move its marks to the board, merge them
+    // into one picture on the board, or merge them into a toggleable overlay.
+    'sheet.commit'(args = {}) {
+      const b = host.board();
+      const wanted = text(args.sheet, b.sheet || 'base');
+      const sheet = b.sheets.find((s) => s.id === wanted)
+        || b.sheets.find((s) => s.name.toLowerCase() === wanted.trim().toLowerCase());
+      if (!sheet || sheet.kind === 'board') throw new Error('pick a tracing or film sheet');
+      const before = b.items.filter((it) => (it.layer || 'base') === sheet.id).length;
+      host.makeSheetPermanent(sheet.id);
+      changed('sheet.commit');
+      return { sheet: host.board().sheet, moved: before, sheets: host.board().sheets };
+    },
+
+    async 'sheet.flatten'(args = {}) {
+      const b = host.board();
+      const wanted = text(args.sheet, b.sheet || 'base');
+      const sheet = b.sheets.find((s) => s.id === wanted)
+        || b.sheets.find((s) => s.name.toLowerCase() === wanted.trim().toLowerCase());
+      if (!sheet || sheet.kind === 'board') throw new Error('pick a tracing or film sheet');
+      const before = b.items.filter((it) => (it.layer || 'base') === sheet.id).length;
+      await host.flattenSheet(sheet.id, { toBoard: Boolean(args.toBoard) });
+      changed('sheet.flatten');
+      return { sheet: host.board().sheet, merged: before, toBoard: Boolean(args.toBoard) };
+    },
+
+    async 'sheet.export'(args = {}) {
+      const b = host.board();
+      const wanted = text(args.sheet, b.sheet || 'base');
+      const sheet = b.sheets.find((s) => s.id === wanted)
+        || b.sheets.find((s) => s.name.toLowerCase() === wanted.trim().toLowerCase());
+      if (!sheet || sheet.kind === 'board') throw new Error('pick a tracing or film sheet');
+      const items = b.items.filter((it) => (it.layer || 'base') === sheet.id);
+      if (!items.length) throw new Error('nothing on that sheet to export');
+      const png = await host.itemsPng(items.map((it) => it.id), { pad: 26 });
+      return { format: 'png', sheet: sheet.id, width: png.width, height: png.height, dataUrl: png.dataUrl };
+    },
+
+    'merge.layers'() {
+      const before = host.board().items.filter((it) => (it.layer || 'base') !== 'base').length;
+      host.mergeAllSheets();
+      changed('merge.layers');
+      return { merged: before, sheets: host.board().sheets };
+    },
+
+    async 'merge.selection'() {
+      if (!host.selection().size) throw new Error('nothing selected to merge');
+      const before = host.selection().size;
+      await host.flattenSelection();
+      changed('merge.selection');
+      return { merged: before, selection: [...host.selection()] };
+    },
+
     // ------------------------------------------------------------ the boards
     'board.add'(args = {}) {
       const name = text(args.name, 'Untitled board');
@@ -356,14 +409,14 @@ export function installCommands(host) {
       if (format === 'svg') return commands.svg(args);
       if (format !== 'png') throw new Error('format must be png, svg or json');
       const ids = Array.isArray(args.ids) ? args.ids : [args.id].filter(Boolean);
-      const png = await host.boardPng(ids);
+      const png = await host.boardPng(ids, { includeHidden: Boolean(args.includeHidden) });
       return { format: 'png', width: png.width, height: png.height, name: png.name, dataUrl: png.dataUrl };
     },
 
     // The same SVG the More menu saves, without the download side effect.
     svg(args = {}) {
       const ids = Array.isArray(args.ids) ? args.ids : [args.id].filter(Boolean);
-      const drawing = host.boardSvg(ids.length ? new Set(ids) : null);
+      const drawing = host.boardSvg(ids.length ? new Set(ids) : null, { includeHidden: Boolean(args.includeHidden) });
       if (!drawing) throw new Error('nothing on this board to export yet');
       return { format: 'svg', width: drawing.width, height: drawing.height, name: drawing.name, svg: drawing.svg };
     },
@@ -577,7 +630,7 @@ export function installCommands(host) {
   };
 
   const board = {
-    version: '0.18.0',
+    version: '0.19.0',
     commands: Object.keys(commands).sort(),
     run(name, args = {}) {
       const fn = commands[name];

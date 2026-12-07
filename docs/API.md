@@ -32,8 +32,9 @@ the app and the API. `live` in the status bar is the proof either way.
 
 The same board can be driven without a server. Every command runs through the
 app's own actions, so undo, saving and live sync follow exactly as they do after
-a click, and a command is the smallest thing a person can do. Commands are
-synchronous and return JSON.
+a click, and a command is the smallest thing a person can do. Commands return
+JSON; `export`, `svg` and the merge/export sheet commands return a promise
+because they render a picture first.
 
 ```js
 const note = CraftBoard.run('add', { type: 'note', text: 'Ship it', x: 120, y: 90 }).item;
@@ -60,14 +61,19 @@ document.addEventListener('wbcraft:change', (e) => console.log(e.detail.command)
 | `select` | `id`/`ids` | sets the selection |
 | `clear` | — | empties the board (undoable) |
 | `sheet` | `sheet`, `show?`, `draw?` | picks the drawing sheet, shows/hides one |
+| `sheet.commit` | `sheet?` | moves a sheet's marks permanently to the board |
+| `sheet.flatten` | `sheet?`, `toBoard?` | merges a sheet into one overlay picture, or onto the board |
+| `sheet.export` | `sheet?` | a transparent PNG data URL of just that sheet |
+| `merge.layers` | — | moves every sheet's marks onto the board |
+| `merge.selection` | — | merges the selection into one picture on the board |
 | `board.add` | `name?`, `surface?` | a new board |
 | `board.open` | `board` (id or name) | switches to it |
 | `board.rename` | `name` | renames the current board |
 | `board.remove` | `board?` | closes a board |
 | `board.save` | `board?`, `pretty?` | the board as JSON text |
 | `board.load` | `json` or board object | adds it as a new board |
-| `export` | `format?`, `id`/`ids`? | `png` (a data URL), `svg` (markup) or `json`; ids export just those items |
-| `svg` | `id`/`ids`? | the board as an SVG string, using its flowchart geometry |
+| `export` | `format?`, `id`/`ids`?, `includeHidden?` | `png` (a data URL), `svg` (markup) or `json`; ids export just those items, `includeHidden` includes switched-off sheets |
+| `svg` | `id`/`ids`?, `includeHidden?` | the board as an SVG string, using its flowchart geometry |
 | `share` | `id`/`ids`? | a self-contained item packet (see [ITEMS.md](ITEMS.md)) |
 | `import` | `packet`, `json` or board object | adds a packet's items, with fresh ids |
 | `fit` | — | fits everything on screen |
@@ -83,9 +89,13 @@ there is no server, and `sync…` while it is reconnecting.
 ## Layers
 
 A board has an optional **tracing paper** sheet and a **clear film** sheet.
-Items created while a sheet is the board's current sheet land on it
-(`item.layer = "tracing" | "film"`). Sheets save with the board, can be shown or
-hidden per board, and can be taken off as a board of their own.
+Both start hidden on new and sample boards. Items created while a sheet is the
+board's current sheet land on it (`item.layer = "tracing" | "film"`). Sheets
+save with the board, can be shown or hidden per board, and can be taken off as a
+board of their own. `sheet.commit` makes a sheet's marks permanent on the board,
+while `sheet.flatten` turns them into one picture — on the sheet as a toggleable
+overlay, or on the board with `toBoard: true`. `merge.layers` does that for every
+sheet, and `merge.selection` merges the current selection into one picture.
 
 ## REST API
 

@@ -7,7 +7,7 @@
     <meta name="description" content="A local-first idea board: write notes, circle them, drag them into boxes and link ideas together." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c20" />
-    <link rel="stylesheet" href="./app.css?v=58" />
+    <link rel="stylesheet" href="./app.css?v=59" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c20'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body data-surface="white" data-tool="select" data-sheet="base" data-tracing="0" data-film="0">
@@ -233,7 +233,8 @@
         <button id="new-sheet" title="Add a sheet over the board">+</button>
         <button class="sheet-eye" data-sheet="tracing" aria-pressed="false" title="Tracing paper on or off" aria-label="Tracing paper on or off"><svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" focusable="false"><path d="M4.4 2.8h6.9l2.3 2.3v9.9H4.4z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M6.4 7.2h4.6M6.4 10h4.6M6.4 12.7h3" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" opacity=".8"/></svg></button>
         <button class="sheet-eye" data-sheet="film" aria-pressed="false" title="Clear film on or off" aria-label="Clear film on or off"><svg viewBox="0 0 18 18" width="15" height="15" aria-hidden="true" focusable="false"><rect x="2.8" y="4.3" width="12.4" height="9.4" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 4.5v9M12.5 4.5v9" fill="none" stroke="currentColor" stroke-width="1.05" opacity=".75"/><path d="M7 9h4" fill="none" stroke="currentColor" stroke-width="1.05" opacity=".55"/></svg></button>
-        <button id="sheet-snapshot" title="Keep a picture of what shows under this sheet" disabled>Snap</button>
+        <button id="sheet-snapshot" title="Catch what is under this sheet as one picture on the paper" disabled>Snap</button>
+        <button id="sheet-commit" title="Make this sheet's marks permanent on the board" disabled>Commit</button>
         <button id="sheet-detach" title="Take this sheet off as its own board" disabled>⧉</button>
       </div>
       <p id="status" class="status"></p>
@@ -341,8 +342,9 @@
               <li><b>P</b> draws; the pen menu picks <b>pen, marker, fine tip or highlighter</b> and its ink.</li>
               <li><b>E</b> erases ink: drag across a stroke to lift it.</li>
               <li>The <b>line</b> tool draws point to point; its <b>▾</b> picks <b>straight, squiggle, round or elbow</b>, ink and width. Select a line and open the same menu to restyle it after it is drawn.</li>
-              <li><b>Sheet</b> at the bottom left picks where you draw: the board, <b>tracing paper</b>, or <b>clear film</b>. What you add stays on that sheet and is saved with the board.</li>
+              <li><b>Sheet</b> at the bottom left picks where you draw: the board, <b>tracing paper</b>, or <b>clear film</b>. The paper and film start switched <b>off</b>; choose a tab to bring one on. What you add stays on that sheet and is saved with the board.</li>
               <li>The two sheet icons beside the dropdown switch the <b>tracing paper</b> and the <b>clear film</b> on and off; <b>⧉</b> takes the sheet you are on off as a board of its own. Whatever sheet is showing can be touched — click, drag, resize or delete its notes from any sheet, and draw on it by choosing it in Sheet.</li>
+              <li>Marks stay on their sheet until you commit them. Right-click a sheet tab for <b>Make this sheet permanent</b> (moves the marks to the board), <b>Merge this sheet into one picture</b> (an overlay that the sheet toggle still hides and shows), or <b>Merge this sheet onto the board</b> (one permanent picture). Right-click any selection for <b>Merge into one picture</b>.</li>
               <li><b>G</b> boxes selected notes, <b>Shift+G</b> takes them back out as free items; <b>B</b> draws a box, <b>L</b> links two things.</li>
             </ul>
           </div>
@@ -354,10 +356,10 @@
               <li><b>Image</b> inserts a picture; you can also drop one on the board or link a URL.</li>
               <li>Drag the hatched corner of a note, box or picture to size it — every one keeps its own size. Right-click a selection for <b>Make bigger</b> / <b>Make smaller</b>.</li>
               <li>Right-click a selection for <b>Bring forward</b> / <b>Send backward</b> / <b>Bring to front</b> / <b>Send to back</b> (<b>Alt+]</b> and <b>Alt+[</b>, add <b>Shift</b> for all the way). Items move within their own kind: pictures, boxes, notes, writing, ink and links each stack together.</li>
-              <li>The <b>⋯</b> menu can load a <b>sample board</b>, save the board as JSON, export the board as SVG, open a board or Visio (.vsdx) file, or clear the board. Multi-page Visio drawings ask which pages to import, and keep their styles, rotation, routed connectors, containers and text fields.</li>
+              <li>The <b>⋯</b> menu exports a <b>merged PNG</b> (what is visible), a <b>complete PNG</b> (every layer, including sheets switched off), or SVG; it can also load a <b>sample board</b>, save the board as JSON, open a board or Visio (.vsdx) file, or clear the board. Multi-page Visio drawings ask which pages to import, and keep their styles, rotation, routed connectors, containers and text fields.</li>
               <li><b>Shapes</b> opens a visual stencil: search it, star favourites, then click a tile or drag it onto the board.</li>
               <li><b>T</b> tidies, <b>F</b> fits, <b>⌘Z</b> undoes anything you did, <b>⌘⇧Z</b> redoes it.</li>
-              <li>On the tracing paper or film, <b>Snap</b> keeps a picture of what shows through as one image on the sheet, so the writing and what it was traced from travel together.</li>
+              <li>On the tracing paper or film, <b>Snap</b> catches what is under the sheet as one picture on the paper, so you can draw over a fixed view. It stays on the paper until you make the sheet permanent or merge it.</li>
             </ul>
           </div>
         </div>
@@ -378,6 +380,6 @@
       <div class="rte-inks" id="inline-inks" role="group" aria-label="Text colour"></div>
     </div>
 
-    <script type="module" src="./js/app.js?v=112"></script>
+    <script type="module" src="./js/app.js?v=115"></script>
   </body>
 </html>
