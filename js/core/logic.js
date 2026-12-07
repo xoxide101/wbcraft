@@ -33,8 +33,19 @@ function tokenize(expr) {
       tokens.push({ t: 'num', v: Number(num) });
       continue;
     }
-    // Two-char operators
+    // Three-char / Two-char operators
+    const three = s.slice(i, i + 3);
+    if (three === '<->') {
+      tokens.push({ t: 'kw', v: 'IFF' });
+      i += 3;
+      continue;
+    }
     const two = s.slice(i, i + 2);
+    if (two === '->') {
+      tokens.push({ t: 'kw', v: 'IMPLIES' });
+      i += 2;
+      continue;
+    }
     if (['==', '!=', '<>', '>=', '<=', '&&', '||'].includes(two)) {
       tokens.push({ t: 'op', v: two === '<>' ? '!=' : two });
       i += 2;
@@ -55,12 +66,14 @@ function tokenize(expr) {
       const prev = tokens[tokens.length - 1];
       if ((id === 'x' || id === 'X') && prev && (prev.t === 'num' || prev.t === 'id' || prev.t === ')')) {
         tokens.push({ t: 'op', v: '*' });
-      } else if (['AND', 'OR', 'XOR', 'NOT', 'IF', 'THEN', 'ELSE'].includes(up)) {
+      } else if (['AND', 'NAND', 'OR', 'NOR', 'XOR', 'XNOR', 'NOT', 'IMPLIES', 'IFF', 'IF', 'THEN', 'ELSE'].includes(up)) {
         tokens.push({ t: 'kw', v: up });
       } else if (up === 'TRUE' || up === 'YES') {
         tokens.push({ t: 'bool', v: true });
       } else if (up === 'FALSE' || up === 'NO') {
         tokens.push({ t: 'bool', v: false });
+      } else if (up === 'MAYBE' || up === 'UNKNOWN') {
+        tokens.push({ t: 'str', v: 'MAYBE' });
       } else {
         tokens.push({ t: 'id', v: id });
       }
@@ -123,35 +136,48 @@ export function evaluateExpression(expr, vars = {}) {
       }
       return toBool(cond) ? thenV : elseV;
     }
-    return parseOr();
+    return parseImplies();
+  }
+
+  function parseImplies() {
+    let left = parseOr();
+    while (peek()?.t === 'kw' && (peek().v === 'IMPLIES' || peek().v === 'IFF')) {
+      const kw = next().v;
+      const right = parseOr();
+      left = kw === 'IMPLIES' ? (!toBool(left) || toBool(right)) : (toBool(left) === toBool(right));
+    }
+    return left;
   }
 
   function parseOr() {
     let left = parseXor();
-    while ((peek()?.t === 'kw' && peek().v === 'OR') || (peek()?.t === 'op' && peek().v === '||')) {
-      next();
+    while ((peek()?.t === 'kw' && (peek().v === 'OR' || peek().v === 'NOR')) || (peek()?.t === 'op' && peek().v === '||')) {
+      const tok = next();
       const right = parseXor();
-      left = toBool(left) || toBool(right);
+      const res = toBool(left) || toBool(right);
+      left = tok.v === 'NOR' ? !res : res;
     }
     return left;
   }
 
   function parseXor() {
     let left = parseAnd();
-    while (peek()?.t === 'kw' && peek().v === 'XOR') {
-      next();
+    while (peek()?.t === 'kw' && (peek().v === 'XOR' || peek().v === 'XNOR')) {
+      const kw = next().v;
       const right = parseAnd();
-      left = toBool(left) !== toBool(right);
+      const res = toBool(left) !== toBool(right);
+      left = kw === 'XNOR' ? !res : res;
     }
     return left;
   }
 
   function parseAnd() {
     let left = parseCompare();
-    while ((peek()?.t === 'kw' && peek().v === 'AND') || (peek()?.t === 'op' && peek().v === '&&')) {
-      next();
+    while ((peek()?.t === 'kw' && (peek().v === 'AND' || peek().v === 'NAND')) || (peek()?.t === 'op' && peek().v === '&&')) {
+      const tok = next();
       const right = parseCompare();
-      left = toBool(left) && toBool(right);
+      const res = toBool(left) && toBool(right);
+      left = tok.v === 'NAND' ? !res : res;
     }
     return left;
   }
@@ -223,6 +249,40 @@ export function evaluateExpression(expr, vars = {}) {
       return val;
     }
     if (tok.t === 'id') {
+      // Built-in standard & non-standard planning functions: MAJORITY(...), ATLEAST(n, ...), ALL/ANY/NONE, BETWEEN, MIN/MAX/SUM/AVG/ROUND/ABS/PCT
+      if (peek()?.t === '(') {
+        next(); // '('
+        const args = [];
+        while (peek() && peek().t !== ')') {
+          args.push(parseIf());
+          if (peek()?.t === ',') next();
+        }
+        if (peek()?.t === ')') next();
+        const fn = tok.v.toUpperCase();
+        if (fn === 'MAJORITY') return args.length > 0 && args.filter(toBool).length > args.length / 2;
+        if (fn === 'ATLEAST') {
+          const n = toNum(args[0]);
+          return args.slice(1).filter(toBool).length >= n;
+        }
+        if (fn === 'ALL') return args.length > 0 && args.every(toBool);
+        if (fn === 'ANY') return args.some(toBool);
+        if (fn === 'NONE') return !args.some(toBool);
+        if (fn === 'BETWEEN') {
+          const x = toNum(args[0]);
+          return x >= toNum(args[1]) && x <= toNum(args[2]);
+        }
+        if (fn === 'MIN') return args.length ? Math.min(...args.map(toNum)) : 0;
+        if (fn === 'MAX') return args.length ? Math.max(...args.map(toNum)) : 0;
+        if (fn === 'SUM') return args.reduce((s, a) => s + toNum(a), 0);
+        if (fn === 'AVG') return args.length ? args.reduce((s, a) => s + toNum(a), 0) / args.length : 0;
+        if (fn === 'ROUND') return Math.round(toNum(args[0]));
+        if (fn === 'ABS') return Math.abs(toNum(args[0]));
+        if (fn === 'PCT') {
+          const denom = toNum(args[1]);
+          return denom === 0 ? 0 : Math.round((toNum(args[0]) / denom) * 1000) / 10;
+        }
+        return 0;
+      }
       const key = tok.v.toLowerCase();
       if (varMap.has(key)) return varMap.get(key);
       // Support shorthand "AB" meaning A AND B when A and B exist
@@ -311,6 +371,10 @@ export function evaluateBoardLogic(items) {
         b.fill = res.value ? '#e6f4ea' : '#fce8e6';
         b.stroke = res.value ? '#107c10' : '#c53929';
         b.ink = res.value ? '#143d18' : '#4a1410';
+      } else if (String(res.display).toUpperCase() === 'MAYBE') {
+        b.fill = '#fff4ce';
+        b.stroke = '#bf9000';
+        b.ink = '#423500';
       }
     }
     if (!changed) break;
@@ -359,4 +423,42 @@ export function makeFormulaLogicTemplate(uid) {
 
   evaluateBoardLogic(items);
   return { name: 'Formula & Boolean Logic', items };
+}
+
+const BUILTIN_FNS = new Set(['MAJORITY', 'ATLEAST', 'ALL', 'ANY', 'NONE', 'BETWEEN', 'MIN', 'MAX', 'SUM', 'AVG', 'ROUND', 'ABS', 'PCT']);
+
+export function buildTruthTable(expr, customVars = null) {
+  let vars = Array.isArray(customVars) && customVars.length ? customVars.slice(0, 4) : null;
+  if (!vars) {
+    const toks = tokenize(expr);
+    const seen = new Set();
+    vars = [];
+    for (const t of toks) {
+      if (t.t !== 'id') continue;
+      const up = t.v.toUpperCase();
+      if (BUILTIN_FNS.has(up)) continue;
+      if (up === 'AB') {
+        if (!seen.has('A')) { seen.add('A'); vars.push('A'); }
+        if (!seen.has('B')) { seen.add('B'); vars.push('B'); }
+        continue;
+      }
+      if (!seen.has(t.v)) {
+        seen.add(t.v);
+        vars.push(t.v);
+      }
+      if (vars.length >= 4) break;
+    }
+    if (!vars.length) vars = ['A', 'B'];
+  }
+  const rows = [];
+  const total = 1 << vars.length;
+  for (let mask = 0; mask < total; mask++) {
+    const inputs = {};
+    vars.forEach((v, idx) => {
+      inputs[v] = Boolean((mask >> (vars.length - 1 - idx)) & 1);
+    });
+    const res = evaluateExpression(expr, inputs);
+    rows.push({ inputs, value: res.value, display: res.ok ? res.display : 'ERR' });
+  }
+  return { expr, vars, rows };
 }
