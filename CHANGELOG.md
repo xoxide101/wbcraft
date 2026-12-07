@@ -3,6 +3,11 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.7.1
+
+Same build as 0.21.0, published under the 0.7.1 number so it carries on from
+the 0.3–0.6 downloads. Everything listed under 0.21.0 below is in it.
+
 ## 0.21.0
 
 - **Notebooks and props.** Six new materials on the Papers shelf, all ordinary
