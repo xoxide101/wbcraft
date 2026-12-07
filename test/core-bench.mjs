@@ -8,6 +8,9 @@ import {
 import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath, shapeLabelInsets } from '../js/core/shapes.js';
 import { alignItems, distributeItems, matchSize } from '../js/core/arrange.js';
 import { LIST_STYLES, listMarker, listLines, romanNumeral, alphaNumeral } from '../js/core/lists.js';
+import {
+  normalizeRuns, runsText, runsEqual, hasRich, splitRunsLines, displayRuns, runsToHtml, wrapRuns, cleanRich, trimRuns,
+} from '../js/core/rich.js';
 
 // Build a realistic 500-shape + 600-connector Visio-scale diagram
 function makeLargeBoard(nShapes = 500, nLinks = 600) {
@@ -230,6 +233,33 @@ function makeLargeBoard(nShapes = 500, nLinks = 600) {
   assert.deepEqual(listLines('one\r\ntwo', ''), ['one', 'two']);
   assert.deepEqual(listLines('', 'bullet'), ['\u2022 ']);
   console.log('ok   Box lists (bullets, decimal, a\u2013z, Roman, 01\u201399)');
+}
+
+// 2e. Rich text runs for boxes
+{
+  const runs = normalizeRuns([{ t: 'Hi ', b: 1 }, { t: 'there', b: 1 }, { t: '!' }]);
+  assert.equal(runs.length, 2, 'equal-style runs merge');
+  assert.equal(runs[0].t, 'Hi there');
+  assert.equal(runsText(runs), 'Hi there!');
+  assert.equal(hasRich(runs), true);
+  assert.equal(hasRich([{ t: 'plain' }]), false);
+  assert.equal(runsEqual(runs, normalizeRuns(runs.slice())), true);
+  assert.equal(splitRunsLines([{ t: 'a\nb\nc', i: 1 }]).length, 3, 'newlines split runs');
+  assert.equal(runsToHtml([{ t: '<b>&' }], {}), '&lt;b&gt;&amp;', 'HTML is escaped');
+  assert.ok(runsToHtml([{ t: 'x', b: 1 }], { bold: false }).includes('font-weight:700'));
+  assert.ok(runsToHtml([{ t: 'x', b: 0 }], { bold: true }).includes('font-weight:400'));
+  assert.equal(runsToHtml([{ t: 'x', c: '#f00' }], { ink: '#f00' }), 'x', 'base ink adds no span');
+  assert.deepEqual(displayRuns('one\ntwo', [], 'decimal'), [
+    { t: '1. ' }, { t: 'one' }, { t: '\n' }, { t: '2. ' }, { t: 'two' },
+  ]);
+  const lines = wrapRuns([{ t: 'alpha beta gamma', i: 1 }], 8);
+  assert.ok(lines.length >= 2, 'long runs wrap');
+  assert.ok(lines.every((line) => line.every((run) => run.i === 1)), 'wrap keeps run style');
+  assert.deepEqual(cleanRich([{ t: 'Hi', b: 1 }], 'Hi'), [{ t: 'Hi', b: 1 }]);
+  assert.deepEqual(cleanRich([{ t: 'Hi', b: 1 }], 'No'), [], 'mismatched rich is rejected');
+  assert.deepEqual(cleanRich([{ t: 'Hi' }], 'Hi'), [], 'plain runs are not rich');
+  assert.deepEqual(trimRuns([{ t: '  hi  ', b: 1 }]), [{ t: 'hi', b: 1 }]);
+  console.log('ok   Rich runs (styles, lists, wrapping, validation)');
 }
 
 // 3. Real Performance Benchmarks (500 shapes + 600 connectors)

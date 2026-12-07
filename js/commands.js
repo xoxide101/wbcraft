@@ -10,12 +10,14 @@
 //   window.CraftBoard.run('stack', { id: note.id, mode: 'back' })
 //   document.addEventListener('wbcraft:change', (e) => …)
 
+import { cleanRich } from './core/rich.js?v=1';
+
 const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 
 const FIELDS = {
   note: ['x', 'y', 'w', 'h', 'text', 'color', 'rot', 'boxId', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align'],
   text: ['x', 'y', 'text', 'size', 'w', 'h', 'ink', 'fontWeight', 'fontStyle', 'underline', 'align'],
-  box: ['x', 'y', 'w', 'h', 'label', 'shape', 'list', 'color', 'angle', 'fill', 'stroke', 'strokeWidth', 'fillOpacity', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align', 'container'],
+  box: ['x', 'y', 'w', 'h', 'label', 'shape', 'list', 'rich', 'color', 'angle', 'fill', 'stroke', 'strokeWidth', 'fillOpacity', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align', 'container'],
   stroke: ['points', 'color', 'width', 'opacity', 'kind', 'line'],
   image: ['x', 'y', 'w', 'h', 'src'],
   arrow: ['from', 'to', 'x1', 'y1', 'x2', 'y2', 'line', 'ends', 'dash', 'width', 'points'],
@@ -101,6 +103,11 @@ export function installCommands(host) {
       it.label = text(it.label, 'group');
       if (typeof it.shape !== 'string' || !SHAPE_ID.test(it.shape)) delete it.shape;
       if (!LIST_IDS.has(it.list)) delete it.list;
+      if (it.rich !== undefined) {
+        const rich = cleanRich(it.rich, it.label);
+        if (rich.length) it.rich = rich;
+        else delete it.rich;
+      }
       if (it.color) it.color = text(it.color);
     } else if (type === 'stroke') {
       it.points = it.points
@@ -184,6 +191,12 @@ export function installCommands(host) {
       if (it.type === 'box') {
         if (it.shape !== undefined && (typeof it.shape !== 'string' || !SHAPE_ID.test(it.shape))) delete it.shape;
         if (it.list !== undefined && !LIST_IDS.has(it.list)) delete it.list;
+        if (args.label !== undefined && args.rich === undefined) delete it.rich;
+        if (it.rich !== undefined) {
+          const rich = cleanRich(it.rich, it.label);
+          if (rich.length) it.rich = rich;
+          else delete it.rich;
+        }
       }
       if (it.type === 'arrow') styleArrow(it);
       changed('update');
@@ -564,7 +577,7 @@ export function installCommands(host) {
   };
 
   const board = {
-    version: '0.15.1',
+    version: '0.16.0',
     commands: Object.keys(commands).sort(),
     run(name, args = {}) {
       const fn = commands[name];

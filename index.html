@@ -7,7 +7,7 @@
     <meta name="description" content="A local-first idea board: write notes, circle them, drag them into boxes and link ideas together." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c20" />
-    <link rel="stylesheet" href="./app.css?v=53" />
+    <link rel="stylesheet" href="./app.css?v=54" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c20'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body data-surface="white" data-tool="select" data-sheet="base" data-tracing="0" data-film="0">
@@ -283,6 +283,7 @@
           <div class="rte-inks" id="rte-inks" role="group" aria-label="Text colour"></div>
         </div>
         <textarea id="edit-text" rows="9" spellcheck="false" placeholder="Write it here…"></textarea>
+        <div id="edit-rich" class="rte-area" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Box label" hidden></div>
         <menu>
           <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
           <button class="btn" id="edit-save" value="save">Save</button>
@@ -314,7 +315,7 @@
               <li>Select writing with the marquee or a pen loop, then right-click and choose <b>Make it a note</b>.</li>
               <li>Drag the corner of a note to resize it.</li>
               <li>Pick a colour, then click notes or shapes to recolour them — or right-click one and choose <b>Colour…</b>.</li>
-              <li>Double-click text to change it in place: the small bar above it does <b>bold, italic, underline, alignment and ink</b>. <b>Shift+Enter</b> starts a new line; right-click and choose <b>Edit in dialog…</b> for a bigger box with sizes and <b>lists</b> (bullets, 1. 2. 3., a. b. c., A. B. C., i. ii. iii., I. II. III. or 01. 02. 03.).</li>
+              <li>Double-click text to change it in place: the small bar above it does <b>bold, italic, underline, alignment and ink</b>. <b>Select words first</b> to format just those words — in the bar or in the dialog — and the rest keeps its own style. <b>Shift+Enter</b> starts a new line; right-click and choose <b>Edit in dialog…</b> for a bigger box with sizes and <b>lists</b> (bullets, 1. 2. 3., a. b. c., A. B. C., i. ii. iii., I. II. III. or 01. 02. 03.).</li>
             </ul>
           </div>
           <div>
@@ -360,6 +361,6 @@
       <div class="rte-inks" id="inline-inks" role="group" aria-label="Text colour"></div>
     </div>
 
-    <script type="module" src="./js/app.js?v=96"></script>
+    <script type="module" src="./js/app.js?v=100"></script>
   </body>
 </html>

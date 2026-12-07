@@ -78,6 +78,24 @@ const num = (value, fallback = 0) => (Number.isFinite(Number(value)) ? Number(va
 const clampNum = (value, min, max, fallback) => Math.min(max, Math.max(min, num(value, fallback)));
 const str = (value, fallback = '') => (typeof value === 'string' ? value : fallback);
 
+// Rich text is a short run list beside the plain label; reject anything that
+// does not spell exactly the same words.
+function cleanRichRuns(runs, label) {
+  if (!Array.isArray(runs) || !runs.length || runs.length > 400) return [];
+  const out = [];
+  for (const run of runs) {
+    if (!run || typeof run.t !== 'string' || !run.t || run.t.length > 4000) return [];
+    const item = { t: run.t };
+    if (run.b === 1 || run.b === 0) item.b = run.b;
+    if (run.i === 1 || run.i === 0) item.i = run.i;
+    if (run.u === 1 || run.u === 0) item.u = run.u;
+    if (typeof run.c === 'string' && run.c) item.c = run.c.slice(0, 80);
+    out.push(item);
+  }
+  if (out.map((run) => run.t).join('') !== label) return [];
+  return out.some((run) => run.b !== undefined || run.i !== undefined || run.u !== undefined || run.c !== undefined) ? out : [];
+}
+
 // Text formatting shared by notes, writing and shape labels.
 function copyTextStyle(raw, it) {
   if (typeof raw.ink === 'string' && raw.ink) it.ink = raw.ink.slice(0, 80);
@@ -137,6 +155,8 @@ function normItem(raw, layerOverride) {
       it.w = clampNum(raw.w, 20, 20000, 320);
       it.h = clampNum(raw.h, 20, 20000, 240);
       it.label = str(raw.label, 'group');
+      const rich = cleanRichRuns(raw.rich, it.label);
+      if (rich.length) it.rich = rich;
       // Any registered shape key is allowed; the catalogue lives in the client
       // so new packs work without teaching the server about each one.
       if (typeof raw.shape === 'string' && /^[a-z][A-Za-z0-9]{0,23}$/.test(raw.shape)) it.shape = raw.shape;

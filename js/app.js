@@ -12,7 +12,7 @@ import {
 } from './vendor/wasm-sketch.js?v=1';
 import { startSync } from './sync.js?v=3';
 import { sampleBoard } from './samples.js?v=4';
-import { installCommands } from './commands.js?v=20';
+import { installCommands } from './commands.js?v=22';
 import { parseVisio } from './visio.js?v=2';
 import { BoardIndex } from './core/index.js?v=1';
 import { DeltaHistory, captureState, applyDelta } from './core/history.js?v=1';
@@ -22,6 +22,9 @@ import {
 } from './core/geometry.js?v=2';
 import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath, shapeLabelInsets } from './core/shapes.js?v=3';
 import { LIST_STYLES, listLines } from './core/lists.js?v=1';
+import {
+  normalizeRuns, runsText, runsEqual, runsToHtml, displayRuns, cleanRich, trimRuns, wrapRuns, splitRunsLines,
+} from './core/rich.js?v=1';
 import { alignItems, distributeItems, matchSize } from './core/arrange.js?v=1';
 import { initStudioDock } from './core/studio-dock.js?v=1';
 import { initProTools } from './core/protools.js?v=1';
@@ -261,6 +264,7 @@ const editWhat = $('#edit-what');
 const rteSize = $('#rte-size');
 const rteList = $('#rte-list');
 const rteListWrap = $('#rte-list-wrap');
+const editRich = $('#edit-rich');
 const rteInks = $('#rte-inks');
 const inlineRte = $('#inline-rte');
 const inlineInks = $('#inline-inks');
@@ -1052,6 +1056,8 @@ function drawBoxes(b) {
     else delete el.dataset.shape;
     const label = el.querySelector('.box-label');
     const shown = boxLabelText(it);
+    const rich = cleanRich(it.rich, it.label || '');
+    const richHtml = rich.length ? runsToHtml(displayRuns(it.label || '', rich, it.list), boxBase(it)) : '';
     label.classList.toggle('long', Boolean(it.shape) && shown.replace(/\n/g, ' ').length > 24);
     label.classList.toggle('listed', Boolean(it.list));
     label.dataset.list = it.list || '';
@@ -1061,9 +1067,16 @@ function drawBoxes(b) {
     label.style.fontStyle = it.fontStyle || '';
     label.style.textDecoration = it.underline ? 'underline' : '';
     label.style.textAlign = it.align || '';
-    if (document.activeElement !== label && label.textContent !== shown) {
-      label.textContent = shown;
-      delete label.dataset.fitKey;
+    if (document.activeElement !== label) {
+      if (richHtml) {
+        if (label.innerHTML !== richHtml) {
+          label.innerHTML = richHtml;
+          delete label.dataset.fitKey;
+        }
+      } else if (label.textContent !== shown) {
+        label.textContent = shown;
+        delete label.dataset.fitKey;
+      }
     }
     if (it.shape || it.list) {
       const fitKey = `${shown}|${it.w}|${it.h}|${it.shape || ''}|${it.list || ''}|${it.fontSize || ''}|${it.fontWeight || ''}|${it.fontStyle || ''}|${it.underline ? 1 : 0}`;
@@ -2027,10 +2040,15 @@ function inlineItem() {
 
 function syncInlineRte(item) {
   if (!inlineRte || !item) return;
+  const selected = inlineEdit && selectionInside(inlineEdit.el);
+  const state = selected ? selectionStyle(inlineEdit.el) : null;
   for (const btn of inlineRte.querySelectorAll('[data-inline]')) {
-    const on = btn.dataset.inline === 'bold' ? Number(item.fontWeight) >= 600
-      : btn.dataset.inline === 'italic' ? item.fontStyle === 'italic'
-        : Boolean(item.underline);
+    const kind = btn.dataset.inline;
+    const on = state
+      ? state[kind]
+      : kind === 'bold' ? Number(item.fontWeight) >= 600
+        : kind === 'italic' ? item.fontStyle === 'italic'
+          : Boolean(item.underline);
     btn.setAttribute('aria-pressed', String(on));
   }
   const align = ['left', 'center', 'right'].includes(item.align) ? item.align : 'left';
@@ -2071,6 +2089,21 @@ function hideInlineRte() {
 function applyInlineFormat(kind, value) {
   const item = inlineItem();
   if (!item || !inlineEdit) return;
+  const el = inlineEdit.el;
+  // With words selected, format just those words. With a bare caret, the
+  // buttons keep their old job of styling the whole box.
+  if (['bold', 'italic', 'underline', 'ink'].includes(kind) && formatSelection(el, kind, value)) {
+    pushUndo();
+    const runs = trimRuns(richFromEditor(el, item));
+    const text = runsText(runs);
+    item.label = text;
+    const clean = cleanRich(runs, text);
+    if (clean.length) item.rich = clean;
+    else delete item.rich;
+    save();
+    syncInlineRte(item);
+    return;
+  }
   const patch = {};
   if (kind === 'bold') patch.fontWeight = Number(item.fontWeight) >= 600 ? null : 700;
   else if (kind === 'italic') patch.fontStyle = item.fontStyle === 'italic' ? null : 'italic';
@@ -2079,7 +2112,6 @@ function applyInlineFormat(kind, value) {
   else if (kind === 'ink') patch.ink = value || null;
   pushUndo();
   for (const [key, next] of Object.entries(patch)) setItemField(item, key, next);
-  const el = inlineEdit.el;
   if ('fontWeight' in patch) el.style.fontWeight = patch.fontWeight ? '700' : '';
   if ('fontStyle' in patch) el.style.fontStyle = patch.fontStyle || '';
   if ('underline' in patch) el.style.textDecoration = patch.underline ? 'underline' : '';
@@ -2124,9 +2156,144 @@ function boxLabelText(item) {
   return listLines(item.label || '', item.list).join('\n');
 }
 
+function boxBase(item) {
+  return {
+    bold: Number(item.fontWeight) >= 600,
+    italic: item.fontStyle === 'italic',
+    underline: Boolean(item.underline),
+    ink: item.ink || '',
+  };
+}
+
+// Read a contenteditable back into runs. Styles are compared with the box's
+// own style, so only the words that were actually changed carry formatting.
+function richFromEditor(root, item) {
+  const base = boxBase(item);
+  const rootColor = getComputedStyle(root).color;
+  const baseColor = base.ink || rootColor;
+  const styled = new WeakMap();
+  const styleOf = (el) => {
+    if (styled.has(el)) return styled.get(el);
+    const cs = getComputedStyle(el);
+    const st = {
+      b: Number(cs.fontWeight) >= 600,
+      i: cs.fontStyle === 'italic',
+      u: `${cs.textDecorationLine || cs.textDecoration || ''}`.includes('underline'),
+      c: cs.color,
+    };
+    styled.set(el, st);
+    return st;
+  };
+  const flat = [];
+  let atLineStart = true;
+  const add = (text, st) => {
+    const value = String(text || '').replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n');
+    if (!value) return;
+    const prev = flat[flat.length - 1];
+    if (prev && prev.b === st.b && prev.i === st.i && prev.u === st.u && prev.c === st.c) prev.t += value;
+    else flat.push({ t: value, ...st });
+    atLineStart = value.endsWith('\n');
+  };
+  const walk = (node, st) => {
+    if (node.nodeType === 3) {
+      add(node.nodeValue, st);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    if (node.tagName === 'BR') {
+      add('\n', st);
+      return;
+    }
+    const own = styleOf(node);
+    const block = /^(DIV|P|LI|BLOCKQUOTE|PRE)$/.test(node.tagName);
+    if (block && !atLineStart) add('\n', st);
+    for (const child of node.childNodes) walk(child, own);
+    if (block && !atLineStart) add('\n', own);
+  };
+  walk(root, styleOf(root));
+  const runs = [];
+  for (const run of flat) {
+    const out = { t: run.t };
+    if (run.b !== base.bold) out.b = run.b ? 1 : 0;
+    if (run.i !== base.italic) out.i = run.i ? 1 : 0;
+    if (run.u !== base.underline) out.u = run.u ? 1 : 0;
+    if (run.c !== baseColor && run.c !== rootColor) out.c = run.c;
+    const prev = runs[runs.length - 1];
+    if (prev && prev.b === out.b && prev.i === out.i && prev.u === out.u && prev.c === out.c) prev.t += out.t;
+    else runs.push(out);
+  }
+  return normalizeRuns(runs);
+}
+
+function selectionInside(el) {
+  const sel = window.getSelection();
+  return Boolean(sel && sel.rangeCount && !sel.isCollapsed
+    && el.contains(sel.anchorNode) && el.contains(sel.focusNode));
+}
+
+function selectionStyle(el) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return { bold: false, italic: false, underline: false };
+  const node = sel.anchorNode;
+  const host = node && node.nodeType === 1 ? node : node && node.parentElement;
+  if (!host || !el.contains(host)) return { bold: false, italic: false, underline: false };
+  const cs = getComputedStyle(host);
+  return {
+    bold: Number(cs.fontWeight) >= 600,
+    italic: cs.fontStyle === 'italic',
+    underline: `${cs.textDecorationLine || cs.textDecoration || ''}`.includes('underline'),
+  };
+}
+
+// Wrap just the selected words in a span. execCommand is unreliable across
+// browsers (and needs focus), so the range is wrapped directly; the spans are
+// read back into runs when editing ends and are never stored as HTML.
+function formatSelection(el, kind, value) {
+  if (!selectionInside(el)) return false;
+  const sel = window.getSelection();
+  const range = sel.getRangeAt(0);
+  const span = document.createElement('span');
+  if (kind === 'bold') {
+    span.style.fontWeight = selectionStyle(el).bold ? '400' : '700';
+  } else if (kind === 'italic') {
+    span.style.fontStyle = selectionStyle(el).italic ? 'normal' : 'italic';
+  } else if (kind === 'underline') {
+    span.style.textDecoration = selectionStyle(el).underline ? 'none' : 'underline';
+  } else if (kind === 'ink') {
+    span.style.color = value || getComputedStyle(el).color;
+  } else {
+    return false;
+  }
+  try {
+    range.surroundContents(span);
+  } catch {
+    const frag = range.extractContents();
+    span.appendChild(frag);
+    range.insertNode(span);
+  }
+  const back = document.createRange();
+  back.selectNodeContents(span);
+  sel.removeAllRanges();
+  sel.addRange(back);
+  return true;
+}
+
 function setItemField(item, key, value) {
   if (value === undefined || value === null || value === '' || value === false) delete item[key];
   else item[key] = value;
+}
+
+function dialogRich() {
+  return editTarget && editTarget.type === 'box' && editDialog.open ? editRich : null;
+}
+
+function syncDialogRte() {
+  if (!dialogRich()) return;
+  const state = selectionStyle(editRich);
+  for (const kind of ['bold', 'italic', 'underline']) {
+    const btn = $(`#rte-${kind}`);
+    if (btn) btn.setAttribute('aria-pressed', String(state[kind]));
+  }
 }
 
 function selectRteInk(colour) {
@@ -2135,6 +2302,8 @@ function selectRteInk(colour) {
     btn.setAttribute('aria-pressed', String((btn.dataset.ink || '') === colour));
   }
   editDialog.dataset.ink = colour;
+  const rich = dialogRich();
+  if (rich) formatSelection(rich, 'ink', colour);
 }
 
 function buildRteInks(item) {
@@ -2176,8 +2345,23 @@ function openEditDialog(item) {
   editWhat.textContent = item.type === 'box'
     ? (item.shape ? `Shape label · ${FLOW_SHAPES[item.shape] || 'shape'}` : 'Box label')
     : item.type === 'note' ? 'Note text — the look applies to the whole note' : 'Writing straight on the board';
-  editText.value = itemWords(item);
-  editText.placeholder = item.type === 'box' ? 'Write the label\u2026' : 'Write it here\u2026';
+  const richMode = item.type === 'box';
+  editText.style.display = richMode ? 'none' : '';
+  editRich.style.display = richMode ? '' : 'none';
+  if (richMode) {
+    const runs = cleanRich(item.rich, item.label || '');
+    editRich.innerHTML = runsToHtml(runs.length ? runs : [{ t: item.label || '' }], boxBase(item));
+    // The editor starts from the box's own style, so selecting words shows and
+    // toggles the styles that are actually on the board.
+    editRich.style.fontWeight = item.fontWeight ? String(item.fontWeight) : '';
+    editRich.style.fontStyle = item.fontStyle || '';
+    editRich.style.textDecoration = item.underline ? 'underline' : '';
+    editRich.style.color = item.ink || '';
+    editRich.dataset.placeholder = 'Write the label\u2026';
+  } else {
+    editText.value = itemWords(item);
+    editText.placeholder = item.type === 'note' ? 'Write it here\u2026' : 'Write it here\u2026';
+  }
 
   $('#rte-bold').setAttribute('aria-pressed', String(Number(item.fontWeight) >= 600));
   $('#rte-italic').setAttribute('aria-pressed', String(item.fontStyle === 'italic'));
@@ -2209,10 +2393,16 @@ function openEditDialog(item) {
   }
   rteList.value = item.type === 'box' && item.list ? item.list : '';
   rteList.disabled = item.type !== 'box';
+  editDialog.dataset.ink = item.ink || '';
   buildRteInks(item);
   editDialog.showModal();
-  editText.focus();
-  editText.setSelectionRange(editText.value.length, editText.value.length);
+  if (richMode) {
+    editRich.focus();
+    placeCaretEnd(editRich);
+  } else {
+    editText.focus();
+    editText.setSelectionRange(editText.value.length, editText.value.length);
+  }
 }
 
 function applyEditDialog() {
@@ -2223,12 +2413,13 @@ function applyEditDialog() {
   const item = wanted ? board().items.find((i) => i.id === wanted.id) : null;
   if (!item) return;
   const type = item.type;
-  const words = type === 'box'
-    ? editText.value
-      .replace(/\r\n?/g, '\n')
-      .replace(/[ \t]+$/gm, '')
-      .replace(/^\n+|\n+$/g, '')
-    : editText.value;
+  let richRuns = [];
+  let words = editText.value;
+  if (type === 'box') {
+    const runs = trimRuns(richFromEditor(editRich, item));
+    words = runsText(runs);
+    richRuns = cleanRich(runs, words);
+  }
   const bold = $('#rte-bold').getAttribute('aria-pressed') === 'true';
   const italic = $('#rte-italic').getAttribute('aria-pressed') === 'true';
   const underline = $('#rte-underline').getAttribute('aria-pressed') === 'true';
@@ -2238,11 +2429,13 @@ function applyEditDialog() {
   const size = Math.round(Number(rteSize.value) || base);
 
   pushUndo();
-  setItemField(item, 'fontWeight', bold ? 700 : null);
-  setItemField(item, 'fontStyle', italic ? 'italic' : null);
-  setItemField(item, 'underline', underline ? true : null);
+  if (type !== 'box') {
+    setItemField(item, 'fontWeight', bold ? 700 : null);
+    setItemField(item, 'fontStyle', italic ? 'italic' : null);
+    setItemField(item, 'underline', underline ? true : null);
+    setItemField(item, 'ink', ink || null);
+  }
   setItemField(item, 'align', align === 'left' ? null : align);
-  setItemField(item, 'ink', ink || null);
   if (type === 'text') {
     item.size = size;
     item.text = words;
@@ -2251,6 +2444,8 @@ function applyEditDialog() {
     setItemField(item, 'fontSize', size === 17 ? null : size);
   } else {
     item.label = words;
+    if (richRuns.length) item.rich = richRuns;
+    else delete item.rich;
     setItemField(item, 'list', type === 'box' ? (rteList.value || null) : null);
     setItemField(item, 'fontSize', size === base ? null : size);
   }
@@ -2267,7 +2462,10 @@ function beginLabelEdit(el, item) {
   const label = el.querySelector('.box-label');
   const before = item.label || '';
   const snap = snapshot();
-  label.textContent = before; // edit the words, not the list markers
+  // Edit the raw words (and their runs), not the list markers.
+  const rich = cleanRich(item.rich, before);
+  const beforeRich = rich;
+  label.innerHTML = runsToHtml(rich.length ? rich : [{ t: before }], boxBase(item));
   label.contentEditable = 'true';
   label.focus();
   placeCaretEnd(label);
@@ -2277,13 +2475,13 @@ function beginLabelEdit(el, item) {
     label.contentEditable = 'false';
     // The board can go away while a label is being edited; don't render it back.
     if (!board().items.some((x) => x.id === item.id)) return;
-    const text = label.textContent
-      .replace(/\u00a0/g, ' ')
-      .replace(/\r\n?/g, '\n')
-      .replace(/[ \t]+$/gm, '')
-      .trim();
+    const runs = trimRuns(richFromEditor(label, item));
+    const text = runsText(runs);
     item.label = text;
-    if (text !== before) pushUndo(snap);
+    const clean = cleanRich(runs, text);
+    if (clean.length) item.rich = clean;
+    else delete item.rich;
+    if (text !== before || !runsEqual(clean, beforeRich)) pushUndo(snap);
     save();
     render();
   };
@@ -4596,15 +4794,31 @@ function paintItems(ctx, b, items, images) {
       ctx.save();
       ctx.translate(it.x + 30, it.y - 8);
       ctx.rotate((-1.4 * Math.PI) / 180);
-      ctx.font = `13px ${HAND_FONT}`;
-      const labelLines = listLines(it.label, it.list);
-      const textW = Math.max(...labelLines.map((line) => ctx.measureText(line).width));
+      const runs = displayRuns(it.label, it.rich, it.list);
+      const labelLines = splitRunsLines(runs.length ? runs : [{ t: it.label }]);
+      const fontFor = (run) => `${run.i === 1 ? 'italic ' : ''}${run.b === 1 ? '700 ' : ''}13px ${HAND_FONT}`;
+      const widths = labelLines.map((line) => {
+        let total = 0;
+        for (const run of line) {
+          ctx.font = fontFor(run);
+          total += ctx.measureText(run.t).width;
+        }
+        return total;
+      });
+      const textW = Math.max(0, ...widths);
       const lineH = 17;
       ctx.fillStyle = 'rgba(255, 232, 150, 0.94)';
       ctx.fillRect(-7, -12, textW + 14, (labelLines.length - 1) * lineH + 22);
-      ctx.fillStyle = '#3a2c05';
       ctx.textBaseline = 'middle';
-      labelLines.forEach((line, i) => ctx.fillText(line, 0, i * lineH));
+      labelLines.forEach((line, i) => {
+        let x = 0;
+        for (const run of line) {
+          ctx.font = fontFor(run);
+          ctx.fillStyle = run.c || '#3a2c05';
+          ctx.fillText(run.t, x, i * lineH);
+          x += ctx.measureText(run.t).width;
+        }
+      });
       ctx.restore();
     }
   }
@@ -4898,24 +5112,37 @@ function boardSvg(only = null) {
           : { top: 14, right: 16, bottom: 14, left: 16 };
         const innerW = Math.max(12, it.w - pad.left - pad.right);
         const innerH = Math.max(12, it.h - pad.top - pad.bottom);
-        const shown = boxLabelText(it);
+        const rich = cleanRich(it.rich, it.label || '');
         const fixed = Number(it.fontSize) || 0;
         const cap = it.shape
           ? Math.min(56, Math.max(10, Math.min(it.w, it.h) * 0.28))
           : Math.min(44, Math.max(9, Math.min(it.w, it.h) * 0.24));
         let size = fixed ? Math.min(fixed, 72) : cap;
-        let lines = svgLines(shown, Math.max(4, Math.floor(innerW / (size * 0.55))));
+        const columns = () => Math.max(4, Math.floor(innerW / (size * 0.55)));
+        const layout = () => (rich.length
+          ? wrapRuns(displayRuns(it.label, rich, it.list), columns())
+          : svgLines(boxLabelText(it), columns()).map((line) => [{ t: line }]));
+        let lines = layout();
         while (size > 6 && lines.length * size * 1.25 > innerH) {
           size = Math.max(6, Math.round((size - 0.5) * 2) / 2);
-          lines = svgLines(shown, Math.max(4, Math.floor(innerW / (size * 0.55))));
+          lines = layout();
         }
         const lh = size * 1.25;
         const startY = it.container ? 12 + size : pad.top + innerH / 2 - ((lines.length - 1) * lh) / 2;
         const align = it.align === 'left' ? 'start' : it.align === 'right' ? 'end' : 'middle';
         const tx = it.container ? 12 : it.align === 'left' ? pad.left : it.align === 'right' ? it.w - pad.right : pad.left + innerW / 2;
-        out.push(`<text x="${tx}" y="${startY}" text-anchor="${align}" dominant-baseline="middle" font-family="Segoe Print, Bradley Hand, Comic Sans MS, cursive" font-size="${size}" font-weight="${it.fontWeight || 400}" font-style="${it.fontStyle || 'normal'}"${it.underline ? ' text-decoration="underline"' : ''} fill="${it.ink || '#3a2c05'}">`);
-        lines.forEach((line, i) => out.push(`<tspan x="${tx}" y="${startY + i * lh}">${svgEscape(line)}</tspan>`));
-        out.push('</text>');
+        const baseWeight = it.fontWeight || 400;
+        const baseFill = it.ink || '#3a2c05';
+        lines.forEach((line, i) => {
+          const y = startY + i * lh;
+          const spans = line.map((run) => {
+            const weight = run.b === 1 ? 700 : run.b === 0 ? 400 : baseWeight;
+            const slant = run.i === 1 ? 'italic' : run.i === 0 ? 'normal' : (it.fontStyle || 'normal');
+            const deco = run.u === 1 ? 'underline' : run.u === 0 ? 'none' : (it.underline ? 'underline' : 'none');
+            return `<tspan font-weight="${weight}" font-style="${slant}" text-decoration="${deco}" fill="${run.c || baseFill}">${svgEscape(run.t)}</tspan>`;
+          }).join('');
+          out.push(`<text x="${tx}" y="${y}" text-anchor="${align}" dominant-baseline="middle" font-family="Segoe Print, Bradley Hand, Comic Sans MS, cursive" font-size="${size}">${spans}</text>`);
+        });
       }
       out.push('</g>');
       continue;
@@ -5762,23 +5989,36 @@ $('#more').addEventListener('click', () => {
     [{ label: 'Help and shortcuts', hint: '?', action: () => helpDialog.showModal() }],
   ], 'More');
 });
+const dialogBar = editForm ? editForm.querySelector('.rte-bar') : null;
+if (dialogBar) {
+  dialogBar.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) e.preventDefault();
+  });
+}
 for (const id of ['#rte-bold', '#rte-italic', '#rte-underline']) {
   $(id).addEventListener('click', () => {
     const btn = $(id);
+    if (dialogRich()) {
+      formatSelection(editRich, id.slice(5));
+      syncDialogRte();
+      return;
+    }
     btn.setAttribute('aria-pressed', String(btn.getAttribute('aria-pressed') !== 'true'));
   });
 }
 for (const btn of document.querySelectorAll('[data-align]')) {
   btn.addEventListener('click', () => syncAlignButtons(btn.dataset.align));
 }
-editText.addEventListener('keydown', (e) => {
+function editDialogFormatKeys(e) {
   if (!(e.metaKey || e.ctrlKey)) return;
   const key = e.key.toLowerCase();
   const target = key === 'b' ? '#rte-bold' : key === 'i' ? '#rte-italic' : key === 'u' ? '#rte-underline' : null;
   if (!target) return;
   e.preventDefault();
   $(target).click();
-});
+}
+editText.addEventListener('keydown', editDialogFormatKeys);
+editRich.addEventListener('keydown', editDialogFormatKeys);
 if (editForm) {
   editForm.addEventListener('submit', (e) => {
     if (e.submitter && e.submitter.value === 'save') {
@@ -5791,6 +6031,14 @@ if (editForm) {
   });
 }
 editDialog.addEventListener('close', () => { editTarget = null; });
+
+document.addEventListener('selectionchange', () => {
+  if (inlineEdit && inlineRte && !inlineRte.hidden) syncInlineRte(inlineItem());
+  if (editDialog.open && dialogRich()) {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && editRich.contains(sel.anchorNode)) syncDialogRte();
+  }
+});
 
 $('#dump-form').addEventListener('submit', (e) => {
   if (e.submitter && e.submitter.value !== 'add') return;

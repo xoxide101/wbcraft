@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.15.1.
+changes; the current one is 0.16.0.
 
-Pin a version instead: [0.15.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.15.1.zip),
+Pin a version instead: [0.16.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.16.0.zip),
+[0.15.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.15.1.zip),
 [0.15.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.15.0.zip),
 [0.14.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.14.1.zip),
 [0.14.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.14.0.zip),
@@ -142,7 +143,7 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
     index.html   app shell, header Studio selector, and layers
     app.css      Fabric surfaces, Studio dock, edge sliders, tactile materials
     js/app.js    main application shell and canvas renderer
-    js/core/     modular core engine (index, history, storage, geometry, shapes, lists, arrange, studio-dock, protools)
+    js/core/     modular core engine (index, history, storage, geometry, shapes, lists, rich, arrange, studio-dock, protools)
     js/sync.js   optional live sync with server.js
     js/commands.js  window.CraftBoard — the board as commands (0.14.0)
     test/core-bench.mjs  core unit tests & 500-shape performance benchmark
@@ -188,6 +189,12 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   style: bullets, `1. 2. 3.`, `a. b. c.`, `A. B. C.`, `i. ii. iii.`,
   `I. II. III.` or `01. 02. 03.`. **Shift+Enter** starts a new line in a label.
   The text stays plain, and SVG/PNG exports include the markers.
+- **Rich text in box labels.** Select words in a label (double-click on the
+  board, or open *Edit in dialog…*) and use **B / I / U**, an ink swatch or
+  **Ctrl+B / Ctrl+I / Ctrl+U** to format just that selection; the rest of the
+  box keeps its own style. Formatting is stored as small plain-text runs beside
+  the label — not HTML — so labels stay searchable, sync cleanly and export
+  with their emphasis to SVG and PNG.
 - **Export board as SVG** from `⋯` → *Export board as SVG…* (or
   `CraftBoard.run('svg')`). It uses the same flowchart geometry the board draws,
   including rotated shapes and routed links, so the file opens cleanly in

@@ -1322,6 +1322,27 @@ body[data-tool="rule"] #stage { cursor: crosshair; }
 }
 #edit-text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+#edit-rich {
+  width: 100%;
+  min-height: 180px;
+  max-height: 52dvh;
+  overflow: auto;
+  padding: 12px 14px;
+  font: 400 17px/1.42 var(--hand);
+  color: #23262d;
+  background: #fffdf6;
+  border: 1px solid #3a3f48;
+  border-radius: 9px;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#edit-rich:empty::before {
+  content: attr(data-placeholder);
+  color: #8b8577;
+}
+#edit-rich:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 .inline-rte {
   position: fixed;
   z-index: 70;

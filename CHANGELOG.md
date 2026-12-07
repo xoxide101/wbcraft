@@ -3,6 +3,19 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.16.0
+
+- **Rich text in box labels.** Select words and use bold, italic, underline or
+  an ink, in the inline bar or in the edit dialog. Only the selected words
+  change; the rest of the box keeps the box's own style. **Ctrl+B / Ctrl+I /
+  Ctrl+U** work too. The dialog now edits the label as rich text (its own
+  paper), while notes and free writing keep the simple text area.
+- **Runs, not HTML.** Formatting is kept as a small run list beside the plain
+  label (`{ t, b, i, u, c }`), validated against the words on the board and on
+  the server, so labels remain searchable, syncable and safe to render. SVG and
+  PNG exports draw each run's weight, slant, underline and ink; list markers
+  stay unformatted.
+
 ## 0.15.1
 
 - **Shape labels now use the shape's real inside.** Each outline has its own
