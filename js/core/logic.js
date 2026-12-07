@@ -115,24 +115,24 @@ export function evaluateExpression(expr, vars = {}) {
       next();
       if (peek()?.t === '(') {
         next();
-        const cond = parseOr();
+        const cond = parseIf();
         if (peek()?.t === ',') next();
-        const thenV = parseOr();
+        const thenV = parseIf();
         let elseV = false;
         if (peek()?.t === ',') {
           next();
-          elseV = parseOr();
+          elseV = parseIf();
         }
         if (peek()?.t === ')') next();
         return toBool(cond) ? thenV : elseV;
       }
-      const cond = parseOr();
+      const cond = parseImplies();
       if (peek()?.t === 'kw' && peek().v === 'THEN') next();
-      const thenV = parseOr();
+      const thenV = parseIf();
       let elseV = false;
       if (peek()?.t === 'kw' && peek().v === 'ELSE') {
         next();
-        elseV = parseOr();
+        elseV = parseIf();
       }
       return toBool(cond) ? thenV : elseV;
     }
