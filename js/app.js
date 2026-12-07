@@ -6828,6 +6828,7 @@ window.addEventListener('pointerdown', (e) => {
 // The wheel scales the board; Shift+wheel scrolls it instead. Trackpad pinches
 // arrive as Ctrl+wheel and take the same zoom path.
 stage.addEventListener('wheel', (e) => {
+  if (e.target?.closest?.('#fc-stencil-dock, #fc-edge-sliders, #fc-layers-pop, #fc-adjust-pop, #vs-right-pane, #vs-mm-view, #vs-logic-bar')) return;
   e.preventDefault();
   const b = board();
   if (e.shiftKey && !e.ctrlKey && !e.metaKey) {
