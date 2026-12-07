@@ -3,6 +3,20 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.21.0
+
+- **Notebooks and props.** Six new materials on the Papers shelf, all ordinary
+  boxes with a look:
+  - **Ring binder** — dark spine, three rings and a ruled page.
+  - **Spiral notebook** — ruled page with a wire binding down the left edge.
+  - **11″ tablet** — an iPad / Galaxy Tab frame with a screen to write on.
+  - **Paper stack** — plain white sheets, no rules.
+  - **Notepad stack** — a pile of plain white notepads with a glued top edge.
+  - **Binder stack** — coloured binder spines stacked on a shelf.
+  They place at sensible sizes, take notes, labels and links, resize, move
+  between sheets and export to SVG/PNG with their look, and the server keeps the
+  new material ids instead of dropping them on sync.
+
 ## 0.20.0
 
 - **Thought bubbles.** Two new stencils under Things — *Thought bubble* and

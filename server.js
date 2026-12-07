@@ -119,7 +119,10 @@ const history = new Map();
 const clients = new Set();
 let writeTimer = 0;
 
-const BOX_MATERIALS = new Set(['tracing', 'film', 'indexCard', 'punched2', 'punched3', 'legalPad', 'graph']);
+const BOX_MATERIALS = new Set([
+  'tracing', 'film', 'indexCard', 'punched2', 'punched3', 'legalPad', 'graph',
+  'binder', 'spiralNotebook', 'tablet', 'paperStack', 'notepadStack', 'binderStack',
+]);
 
 function normItem(raw, layerOverride) {
   if (!raw || typeof raw !== 'object' || !TYPES.has(raw.type)) {

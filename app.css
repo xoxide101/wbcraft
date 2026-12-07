@@ -2247,6 +2247,164 @@ body[data-surface="cork"] .box[data-material="punched3"]::before {
     #fffdf8;
 }
 
+/* Notebooks and props: a ring binder, a spiral pad, an 11" tablet, and stacks
+   of paper, notepads and binders. They are still boxes underneath, so a label,
+   notes and links sit on them exactly as they do on the paper sheets. */
+.box[data-material="binder"] {
+  background:
+    linear-gradient(90deg, #1e2a42 0 30px, rgba(30, 42, 66, 0.22) 30px 34px, transparent 34px),
+    repeating-linear-gradient(180deg, #fffdf8 0 23px, rgba(110, 165, 225, 0.3) 23px 24px);
+  border: 1px solid rgba(60, 56, 48, 0.3);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  color: #201f1e;
+}
+.box[data-material="binder"]::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 0;
+  bottom: 0;
+  width: 26px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 13px 11%, transparent 0 6px, #d7dbe2 6px 9.6px, #6f7686 9.6px 11.2px, transparent 11.6px),
+    radial-gradient(circle at 13px 50%, transparent 0 6px, #d7dbe2 6px 9.6px, #6f7686 9.6px 11.2px, transparent 11.6px),
+    radial-gradient(circle at 13px 89%, transparent 0 6px, #d7dbe2 6px 9.6px, #6f7686 9.6px 11.2px, transparent 11.6px);
+}
+.box[data-material="binder"] .box-label { left: 46px; top: 8px; }
+
+.box[data-material="spiralNotebook"] {
+  background:
+    linear-gradient(90deg, rgba(120, 126, 138, 0.16) 0 34px, rgba(60, 56, 48, 0.12) 34px 35px, transparent 35px),
+    repeating-linear-gradient(180deg, #fffdf8 0 23px, rgba(110, 165, 225, 0.3) 23px 24px);
+  border: 1px solid rgba(60, 56, 48, 0.28);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+  color: #201f1e;
+}
+.box[data-material="spiralNotebook"]::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 26px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 15px 9px, transparent 0 4px, #b7bcc5 4px 5.8px, #5b616d 5.8px 6.8px, transparent 7.2px),
+    linear-gradient(118deg, transparent 0 44%, #7d848f 44% 53%, transparent 53%);
+  background-size: 26px 24px, 26px 24px;
+  background-repeat: repeat-y, repeat-y;
+}
+.box[data-material="spiralNotebook"] .box-label { left: 46px; top: 8px; }
+
+.box[data-material="tablet"] {
+  background:
+    radial-gradient(circle at 50% 5px, #4d545f 0 2px, transparent 2.6px),
+    linear-gradient(160deg, #23252b, #121317 55%, #1d1f25);
+  border: 1px solid #0a0b0e;
+  border-radius: 18px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 10px 24px rgba(0, 0, 0, 0.28);
+  color: #201f1e;
+}
+.box[data-material="tablet"]::before {
+  content: '';
+  position: absolute;
+  top: 11px;
+  right: 9px;
+  bottom: 11px;
+  left: 9px;
+  pointer-events: none;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffffff, #f4f6fa);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+.box[data-material="tablet"] .box-label { left: 24px; top: 26px; }
+
+.box[data-material="paperStack"] {
+  background: #fffdf8;
+  border: 1px solid rgba(60, 56, 48, 0.25);
+  border-radius: 2px;
+  box-shadow:
+    3px 3px 0 -1px #fbfaf5, 3px 3px 0 0 rgba(60, 56, 48, 0.2),
+    7px 7px 0 -1px #fbfaf5, 7px 7px 0 0 rgba(60, 56, 48, 0.16),
+    0 10px 22px rgba(0, 0, 0, 0.16);
+  color: #201f1e;
+}
+.box[data-material="paperStack"] .box-label { left: 20px; top: 10px; }
+
+.box[data-material="notepadStack"] {
+  background: linear-gradient(180deg, #e7e3d9 0 12px, #ffffff 12px);
+  border: 1px solid rgba(60, 56, 48, 0.22);
+  border-radius: 3px;
+  box-shadow:
+    4px 4px 0 -1px #f7f6f2, 4px 4px 0 0 rgba(60, 56, 48, 0.16),
+    0 10px 20px rgba(0, 0, 0, 0.16);
+  color: #201f1e;
+}
+.box[data-material="notepadStack"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 12px;
+  height: 1px;
+  pointer-events: none;
+  background: rgba(60, 56, 48, 0.2);
+}
+.box[data-material="notepadStack"] .box-label { left: 18px; top: 22px; }
+
+.box[data-material="binderStack"] {
+  background:
+    repeating-linear-gradient(180deg,
+      #2a3a58 0 4px, #1e2b44 4px 34px,
+      #39566f 34px 38px, #2b4257 38px 68px,
+      #4a3b5e 68px 72px, #352a45 72px 102px);
+  border: 1px solid rgba(16, 20, 28, 0.6);
+  border-radius: 3px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+  color: #f4f6fa;
+}
+.box[data-material="binderStack"] .box-label { left: 20px; top: 8px; }
+
+.box[data-material="binder"] .box-label,
+.box[data-material="spiralNotebook"] .box-label,
+.box[data-material="tablet"] .box-label,
+.box[data-material="paperStack"] .box-label,
+.box[data-material="notepadStack"] .box-label,
+.box[data-material="binderStack"] .box-label { color: #201f1e; }
+
+.fc-mat-swatch.mat-binder {
+  background:
+    radial-gradient(circle at 7px 30%, #d7dbe2 0 2px, transparent 2.4px),
+    radial-gradient(circle at 7px 70%, #d7dbe2 0 2px, transparent 2.4px),
+    linear-gradient(90deg, #1e2a42 0 11px, transparent 11px),
+    repeating-linear-gradient(180deg, #fffdf8 0 5px, #cfe2f7 5px 6px);
+}
+.fc-mat-swatch.mat-spiral {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 4px, #8b9099 4px 6px, transparent 6px 8px),
+    linear-gradient(90deg, rgba(120, 126, 138, 0.2) 0 11px, transparent 11px),
+    repeating-linear-gradient(180deg, #fffdf8 0 5px, #cfe2f7 5px 6px);
+}
+.fc-mat-swatch.mat-tablet {
+  background: linear-gradient(180deg, #f4f6fa, #ffffff);
+  border: 5px solid #16181d;
+  border-radius: 7px;
+}
+.fc-mat-swatch.mat-paper {
+  background: #fffdf8;
+  box-shadow: 2px 2px 0 #f1efe8, 4px 4px 0 #e4e1d8;
+}
+.fc-mat-swatch.mat-notepad {
+  background: linear-gradient(180deg, #e7e3d9 0 5px, #ffffff 5px);
+  box-shadow: 2px 2px 0 #f4f3ef;
+}
+.fc-mat-swatch.mat-binders {
+  background: repeating-linear-gradient(180deg, #2a3a58 0 3px, #1e2b44 3px 9px, #39566f 9px 12px, #2b4257 12px 18px, #4a3b5e 18px 21px, #352a45 21px 26px);
+}
+
 /* Responsive Floating Dock: Tablet, Flip-Phone Portrait & Short Landscape */
 @media (max-width: 860px) and (min-width: 641px) {
   .fc-stencil-dock:not(.collapsed) {

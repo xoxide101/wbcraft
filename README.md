@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.20.0.
+changes; the current one is 0.21.0.
 
-Pin a version instead: [0.20.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.20.0.zip),
+Pin a version instead: [0.21.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.21.0.zip),
+[0.20.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.20.0.zip),
 [0.19.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.19.1.zip),
 [0.19.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.19.0.zip),
 [0.18.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.18.0.zip),
@@ -227,6 +228,12 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   Papers shelf now has **3-hole paper**, **2-hole paper**, **legal pad** and
   **graph paper**, with punched holes, margin rules and grids that also appear
   in the SVG export.
+- **Notebooks and props.** The Papers shelf also has a **Ring Binder** (dark
+  spine, three rings and a ruled page), a **Spiral Notebook** (wire-bound ruled
+  page), an **11″ Tablet** (iPad / Galaxy Tab frame with a screen to write on),
+  a plain **Paper Stack**, a white **Notepad Stack** and a **Binder Stack** of
+  spines. Each is a box underneath, so notes, labels, links, resizing and export
+  work exactly as they do on the paper sheets.
 - **The everything board.** *⋯ → Load sample board* now opens a 112-item
   showcase: notes in a container, writing and ink, labelled links, every shape
   pack, rich text and all list styles, the same picture in all five fill modes,

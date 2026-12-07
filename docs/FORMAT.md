@@ -108,8 +108,9 @@ present. Picking a colour in the app sets `color` and clears `fill`.
 Optional box fields: `shape` (any key from `SHAPE_PACKS`), `list` ("bullet",
 "decimal", "lower-alpha", "upper-alpha", "lower-roman", "upper-roman",
 "padded"), `rich` (run list beside `label`), `material` (`tracing`, `film`,
-`indexCard`, `punched2`, `punched3`, `legalPad`, `graph`), and a picture behind
-the label:
+`indexCard`, `punched2`, `punched3`, `legalPad`, `graph`, `binder`,
+`spiralNotebook`, `tablet`, `paperStack`, `notepadStack`, `binderStack`), and a
+picture behind the label:
 
 ```json
 { "img": "data:image/png;base64,…", "imgW": 1200, "imgH": 800, "imgFit": "fill" }

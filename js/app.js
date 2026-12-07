@@ -5641,6 +5641,47 @@ function materialPaperSvg(it, holeColour) {
   } else if (it.material === 'graph') {
     for (let x = 20; x < it.w; x += 20) line(x, 0, x, it.h, '#6ea5e1', x % 100 === 0 ? 1.2 : 0.7, x % 100 === 0 ? 0.5 : 0.3);
     for (let y = 20; y < it.h; y += 20) line(0, y, it.w, y, '#6ea5e1', y % 100 === 0 ? 1.2 : 0.7, y % 100 === 0 ? 0.5 : 0.3);
+  } else if (it.material === 'binder') {
+    // Dark spine, ruled page and the three rings that hold it.
+    bits.push(`<rect x="0" y="0" width="30" height="${round1(it.h)}" fill="#1e2a42"/>`);
+    for (let y = 24; y < it.h - 4; y += 24) line(36, y, it.w, y, '#6ea5e1', 1, 0.3);
+    for (const p of [0.11, 0.5, 0.89]) {
+      const cy = round1(it.h * p);
+      bits.push(`<circle cx="25" cy="${cy}" r="8" fill="none" stroke="#cfd4dc" stroke-width="3.2"/>`);
+      bits.push(`<circle cx="25" cy="${cy}" r="7.6" fill="none" stroke="#6f7686" stroke-width="0.8"/>`);
+    }
+  } else if (it.material === 'spiralNotebook') {
+    bits.push(`<rect x="0" y="0" width="34" height="${round1(it.h)}" fill="rgba(120,126,138,0.16)"/>`);
+    for (let y = 14; y < it.h - 6; y += 24) {
+      bits.push(`<circle cx="17" cy="${y}" r="4.6" fill="none" stroke="#8b9099" stroke-width="1.8"/>`);
+      line(9, y - 4, 27, y + 4, '#6d737e', 1.4, 0.75);
+    }
+    for (let y = 24; y < it.h - 4; y += 24) line(38, y, it.w, y, '#6ea5e1', 1, 0.3);
+  } else if (it.material === 'tablet') {
+    bits.push(`<rect x="0" y="0" width="${round1(it.w)}" height="${round1(it.h)}" rx="16" fill="#16181d"/>`);
+    bits.push(`<rect x="9" y="11" width="${round1(it.w - 18)}" height="${round1(it.h - 22)}" rx="9" fill="#fbfbfd" stroke="rgba(0,0,0,0.16)" stroke-width="1"/>`);
+    bits.push(`<circle cx="${round1(it.w / 2)}" cy="5" r="2.1" fill="#4d545f"/>`);
+  } else if (it.material === 'paperStack') {
+    // Sheet edges peeking out under the top page.
+    for (const off of [3.5, 7]) {
+      line(it.w - off, 0, it.w - off, it.h - off, '#d9d5ca', 1, 0.9);
+      line(0, it.h - off, it.w - off, it.h - off, '#d9d5ca', 1, 0.9);
+    }
+  } else if (it.material === 'notepadStack') {
+    bits.push(`<rect x="0" y="0" width="${round1(it.w)}" height="12" fill="#e7e3d9"/>`);
+    line(0, 12, it.w, 12, 'rgba(60,56,48,0.24)', 1, 1);
+    for (const off of [4]) {
+      line(it.w - off, 12, it.w - off, it.h - off, '#e2ded4', 1, 0.9);
+      line(0, it.h - off, it.w - off, it.h - off, '#e2ded4', 1, 0.9);
+    }
+  } else if (it.material === 'binderStack') {
+    const bands = [['#2a3a58', '#1e2b44'], ['#39566f', '#2b4257'], ['#4a3b5e', '#352a45']];
+    let i = 0;
+    for (let y = 0; y < it.h; y += 34, i += 1) {
+      const [top, body] = bands[i % bands.length];
+      bits.push(`<rect x="0" y="${y}" width="${round1(it.w)}" height="${round1(Math.min(34, it.h - y))}" fill="${body}"/>`);
+      line(0, y, it.w, y, top, 4, 1);
+    }
   }
   return bits.join('');
 }
@@ -5681,12 +5722,26 @@ function boardSvg(only = null, options = {}) {
                 ? '#fffdf8'
                 : it.material === 'punched2' || it.material === 'punched3'
                   ? '#fffdf8'
-                  : (isTransparent ? 'none' : (it.fill || (it.color ? palette(it.color).bg : 'none')));
+                  : it.material === 'binder' || it.material === 'spiralNotebook' || it.material === 'paperStack'
+                    ? '#fffdf8'
+                    : it.material === 'notepadStack'
+                      ? '#ffffff'
+                      : it.material === 'tablet'
+                        ? '#16181d'
+                        : it.material === 'binderStack'
+                          ? '#22304c'
+                          : (isTransparent ? 'none' : (it.fill || (it.color ? palette(it.color).bg : 'none')));
       const stroke = it.material === 'film'
         ? '#0078d4'
         : it.material === 'tracing'
           ? '#8a7648'
-          : (it.stroke || boxStroke(b.surface));
+          : it.material === 'tablet'
+            ? '#0a0b0e'
+            : it.material === 'binderStack'
+              ? '#141a24'
+              : ['binder', 'spiralNotebook', 'paperStack', 'notepadStack'].includes(it.material)
+                ? '#5c564a'
+                : (it.stroke || boxStroke(b.surface));
       const width = Number(it.strokeWidth) || (it.material ? 1.5 : 2.4);
       const opacity = (!isTransparent && it.fillOpacity != null) ? ` fill-opacity="${it.fillOpacity}"` : '';
       const gOp = it.opacity != null && it.opacity < 1 ? ` opacity="${it.opacity}"` : '';
@@ -7194,6 +7249,42 @@ function addMaterial(kind, colorId) {
       id: uid(), type: 'box', material: 'graph',
       x: Math.round(c.x - 150), y: Math.round(c.y - 150), w: 300, h: 300,
       label: 'Graph paper',
+    };
+  } else if (kind === 'binder') {
+    it = {
+      id: uid(), type: 'box', material: 'binder',
+      x: Math.round(c.x - 160), y: Math.round(c.y - 200), w: 320, h: 400,
+      label: 'Ring binder',
+    };
+  } else if (kind === 'spiralNotebook') {
+    it = {
+      id: uid(), type: 'box', material: 'spiralNotebook',
+      x: Math.round(c.x - 160), y: Math.round(c.y - 210), w: 320, h: 420,
+      label: 'Spiral notebook',
+    };
+  } else if (kind === 'tablet') {
+    it = {
+      id: uid(), type: 'box', material: 'tablet',
+      x: Math.round(c.x - 170), y: Math.round(c.y - 120), w: 340, h: 240,
+      label: '11″ tablet',
+    };
+  } else if (kind === 'paperStack') {
+    it = {
+      id: uid(), type: 'box', material: 'paperStack',
+      x: Math.round(c.x - 150), y: Math.round(c.y - 190), w: 300, h: 380,
+      label: 'Paper stack',
+    };
+  } else if (kind === 'notepadStack') {
+    it = {
+      id: uid(), type: 'box', material: 'notepadStack',
+      x: Math.round(c.x - 140), y: Math.round(c.y - 170), w: 280, h: 340,
+      label: 'Notepad stack',
+    };
+  } else if (kind === 'binderStack') {
+    it = {
+      id: uid(), type: 'box', material: 'binderStack',
+      x: Math.round(c.x - 150), y: Math.round(c.y - 180), w: 300, h: 360,
+      label: 'Binder stack',
     };
   } else {
     it = {

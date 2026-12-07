@@ -216,6 +216,12 @@ export function initStudioDock(ctx) {
       { kind: 'punched2', name: '2-Hole Paper', sub: 'A4 · Top Punch', cls: 'mat-punched2' },
       { kind: 'legalPad', name: 'Legal Pad', sub: 'Yellow · Ruled', cls: 'mat-legal' },
       { kind: 'graph', name: 'Graph Paper', sub: '1 cm Squares', cls: 'mat-graph' },
+      { kind: 'binder', name: 'Ring Binder', sub: 'Book binder · Lined', cls: 'mat-binder' },
+      { kind: 'spiralNotebook', name: 'Spiral Notebook', sub: 'Wire bound · Lined', cls: 'mat-spiral' },
+      { kind: 'tablet', name: 'Tablet 11″', sub: 'iPad / Galaxy Tab', cls: 'mat-tablet' },
+      { kind: 'paperStack', name: 'Paper Stack', sub: 'Plain sheets', cls: 'mat-paper' },
+      { kind: 'notepadStack', name: 'Notepad Stack', sub: 'White pads', cls: 'mat-notepad' },
+      { kind: 'binderStack', name: 'Binder Stack', sub: 'Binders on a shelf', cls: 'mat-binders' },
       { kind: 'frame', name: 'Group Frame', sub: 'Container Box', cls: 'mat-frame' },
       { kind: 'text', name: 'Board Text', sub: 'Write Anywhere (W)', cls: 'mat-text' },
     ];
@@ -581,6 +587,12 @@ export function initStudioDock(ctx) {
       else if (lead.material === 'punched2') preview = '<span class="fc-mat-swatch mat-punched2"></span>';
       else if (lead.material === 'legalPad') preview = '<span class="fc-mat-swatch mat-legal"></span>';
       else if (lead.material === 'graph') preview = '<span class="fc-mat-swatch mat-graph"></span>';
+      else if (lead.material === 'binder') preview = '<span class="fc-mat-swatch mat-binder"></span>';
+      else if (lead.material === 'spiralNotebook') preview = '<span class="fc-mat-swatch mat-spiral"></span>';
+      else if (lead.material === 'tablet') preview = '<span class="fc-mat-swatch mat-tablet"></span>';
+      else if (lead.material === 'paperStack') preview = '<span class="fc-mat-swatch mat-paper"></span>';
+      else if (lead.material === 'notepadStack') preview = '<span class="fc-mat-swatch mat-notepad"></span>';
+      else if (lead.material === 'binderStack') preview = '<span class="fc-mat-swatch mat-binders"></span>';
       else if (lead.shape) preview = stencilPreview(lead.shape, 46, 28);
       else if (lead.type === 'note') {
         const pal = PALETTE.find((p) => p.id === lead.color) || PALETTE[0];
