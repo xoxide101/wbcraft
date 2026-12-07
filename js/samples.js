@@ -12,7 +12,7 @@ const BOARD = {
   name: 'Sample — shapes and styles',
   surface: 'white',
   sheet: 'base',
-  sheets: { tracing: { shown: true }, film: { shown: false } },
+  sheets: { tracing: { shown: false }, film: { shown: false } },
   view: { x: 60, y: 40, scale: 0.95, fitted: false },
   items: [
     // ---------------------------------------------------------------- board
