@@ -3,6 +3,25 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.18.0
+
+- **The everything board.** The built-in sample is now a 112-item showcase on
+  one large sheet: notes inside a container, loose writing and ink, labelled
+  and dashed/elbow links, every shape pack, rich text and every list style, the
+  same picture in Fill / Stretch / Whole / Tile / Centre, all seven paper
+  materials, and all five post-it flags connected to a thought cloud. Loading
+  it fits the whole sheet (about 20% on a laptop), so the detail is a zoom away.
+- **2× working resolution.** Dragging, resizing and new shape creation snap at
+  13 units instead of 26, giving finer placement without changing any existing
+  board coordinates. Pin dots remain at 26.
+- **Sharper PNG exports.** Export density now targets 4× (was a fixed 2×) and
+  backs off only when the board would exceed a 48-megapixel budget. Dot
+  rendering on large exports no longer stops early.
+- **Wide text keeps its width.** Loose text was always capped at 420px by CSS,
+  so long headings wrapped and overlapped the section below. Text items now use
+  their stored width (up to 2000px) before measuring, and remember the measured
+  size afterwards.
+
 ## 0.17.0
 
 - **Images inside shapes.** Any box or flowchart shape can hold a picture behind

@@ -11,7 +11,7 @@ import {
   round1, tiltOf, paperClip, roughRectPoints, pointsPath, arrowSketch,
 } from './vendor/wasm-sketch.js?v=1';
 import { startSync } from './sync.js?v=3';
-import { sampleBoard } from './samples.js?v=4';
+import { sampleBoard } from './samples.js?v=8';
 import { installCommands } from './commands.js?v=23';
 import { parseVisio } from './visio.js?v=2';
 import { BoardIndex } from './core/index.js?v=1';
@@ -31,7 +31,12 @@ import { initProTools } from './core/protools.js?v=1';
 
 const NOTE_W = 190;
 const NOTE_H = 150;
-const GRID = 26; // the pin dots on the surface, and the snap points
+const GRID = 26; // the pin dots painted on the surface
+// Working resolution: positions and sizes snap at 13 units instead of the old
+// 26, so there is twice the room for fine placement without changing how big
+// anything looks or how existing boards are stored. Dots stay at 26 for calm.
+const BASE_RES = 2;
+const SNAP = GRID / BASE_RES;
 const STORE_KEY = 'wbcraft.v1';
 const MAX_UNDO = 80;
 const HAND_FONT = '"Segoe Print", "Bradley Hand", "Comic Sans MS", "Chalkboard SE", cursive';
@@ -1110,7 +1115,9 @@ function drawBoxes(b) {
 
 function traceSource(it) {
   if (!it.of) return null;
-  const b = it.of.board === board().id ? board() : state.boards.find((x) => x.id === it.of.board);
+  // An empty board key means "this board" — useful for the shipped sample,
+  // whose id does not exist until it is loaded.
+  const b = !it.of.board || it.of.board === board().id ? board() : state.boards.find((x) => x.id === it.of.board);
   return b ? b.items.find((x) => x.id === it.of.item) || null : null;
 }
 
@@ -1254,6 +1261,9 @@ function drawTexts(b) {
       textEls.set(it.id, el);
     }
     el.style.transform = `translate3d(${it.x}px, ${it.y}px, 0)`;
+    // A text item remembers the width it was given, so long headings can stay
+    // on one line instead of every piece of writing wrapping at the CSS cap.
+    el.style.maxWidth = it.w ? `${Math.max(160, Math.min(2000, it.w))}px` : '';
     if (it.size) el.style.fontSize = `${it.size}px`;
     el.style.fontWeight = it.fontWeight ? String(it.fontWeight) : '';
     el.style.fontStyle = it.fontStyle || '';
@@ -2773,11 +2783,11 @@ function moveDrag(e) {
   const first = drag.origin.values().next().value;
   if (first && !e.altKey) {
     if (!snappedX) {
-      const snapX = Math.round((first.x + dx) / GRID) * GRID;
+      const snapX = Math.round((first.x + dx) / SNAP) * SNAP;
       if (Math.abs(snapX - (first.x + dx)) < threshold) dx = snapX - first.x;
     }
     if (!snappedY) {
-      const snapY = Math.round((first.y + dy) / GRID) * GRID;
+      const snapY = Math.round((first.y + dy) / SNAP) * SNAP;
       if (Math.abs(snapY - (first.y + dy)) < threshold) dy = snapY - first.y;
     }
   }
@@ -3143,15 +3153,17 @@ function boxDrag(e) {
 }
 
 function snapRect(box) {
-  const threshold = 8;
+  // Keep the pull local to each finer step; a wide threshold would make every
+  // position snap once the step is halved.
+  const threshold = SNAP / 3;
   const snap = (v) => {
-    const s = Math.round(v / GRID) * GRID;
+    const s = Math.round(v / SNAP) * SNAP;
     return Math.abs(s - v) < threshold ? s : v;
   };
   box.x = snap(box.x);
   box.y = snap(box.y);
-  box.w = Math.max(GRID * 2, snap(box.w));
-  box.h = Math.max(GRID * 2, snap(box.h));
+  box.w = Math.max(SNAP * 4, snap(box.w));
+  box.h = Math.max(SNAP * 4, snap(box.h));
 }
 
 function startMarquee(e) {
@@ -4882,8 +4894,8 @@ function drawDots(ctx, bounds, pad, surface) {
   let count = 0;
   const startX = Math.ceil((bounds.x - pad) / GRID) * GRID;
   const startY = Math.ceil((bounds.y - pad) / GRID) * GRID;
-  for (let x = startX; x < bounds.x + bounds.w + pad && count < 4000; x += GRID) {
-    for (let y = startY; y < bounds.y + bounds.h + pad && count < 4000; y += GRID) {
+  for (let x = startX; x < bounds.x + bounds.w + pad && count < 12000; x += GRID) {
+    for (let y = startY; y < bounds.y + bounds.h + pad && count < 12000; y += GRID) {
       ctx.beginPath();
       ctx.arc(x, y, 1.1, 0, Math.PI * 2);
       ctx.fill();
@@ -5237,9 +5249,11 @@ async function boardPng(ids = null) {
   if (!bounds) throw new Error(only ? 'nothing selected to export' : 'nothing on this board to export yet');
 
   const pad = 70;
-  const dpr = 2;
   const w = Math.max(320, Math.round(bounds.w + pad * 2));
   const h = Math.max(240, Math.round(bounds.h + pad * 2));
+  // Exports are crisper than the old fixed 2×. Four times is the target, but
+  // very large boards drop back so the canvas stays inside a safe pixel budget.
+  const dpr = Math.max(1, Math.min(4, Math.sqrt(48e6 / Math.max(1, w * h))));
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
