@@ -4828,7 +4828,9 @@ function paintItems(ctx, b, items, images) {
           ctx.font = fontFor(run);
           ctx.fillStyle = run.c || '#3a2c05';
           ctx.fillText(run.t, x, i * lineH);
-          x += ctx.measureText(run.t).width;
+          const width = ctx.measureText(run.t).width;
+          if (run.u === 1) ctx.fillRect(x, i * lineH + 5, width, 1.2);
+          x += width;
         }
       });
       ctx.restore();
