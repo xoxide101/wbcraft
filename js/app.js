@@ -128,7 +128,7 @@ function normaliseSheets(raw, overlay) {
         id,
         name: typeof s.name === 'string' && s.name.trim() ? s.name.slice(0, 40) : (kind === 'board' ? 'Board' : 'Sheet'),
         kind,
-        ...(kind === 'board' ? {} : { shown: Boolean(s.shown) }),
+        ...(kind === 'board' ? {} : { shown: Boolean(s.shown), side: s.side === 'back' ? 'back' : 'front' }),
       });
     }
     if (!out.some((s) => s.kind === 'board')) out.unshift(DEFAULT_SHEETS()[0]);
@@ -925,7 +925,8 @@ function renderSheetTabs(b) {
   for (const btn of sheetTabsEl.children) {
     const sheet = sheetOf(b, btn.dataset.sheet);
     if (!sheet) continue;
-    if (btn.textContent !== sheet.name) btn.textContent = sheet.name;
+    const displayName = sheet.kind !== 'board' && sheet.side === 'back' ? `${sheet.name} (Back)` : sheet.name;
+    if (btn.textContent !== displayName) btn.textContent = displayName;
     const on = sheet.id === b.sheet;
     btn.classList.toggle('on', on);
     btn.setAttribute('aria-selected', String(on));
@@ -2563,7 +2564,7 @@ function setItemLayer(it, layer) {
 
 // Right-click → make a note (or anything selected) part of the tracing paper or
 // clear film. The sheet is switched on so the item does not just disappear.
-function copySelectionToSheet(layer) {
+function copySelectionToSheet(layer, side = 'front') {
   const b = board();
   const sheet = sheetOf(b, layer);
   if (!sheet) return;
@@ -2571,13 +2572,20 @@ function copySelectionToSheet(layer) {
   if (!bundle || !bundle.items.length) return;
   const raw = b.items.filter((it) => bundle.rawIds.has(it.id));
   const idMap = new Map(raw.map((it) => [it.id, uid()]));
+  const targetSide = layer === 'base' ? 'front' : (side === 'back' ? 'back' : 'front');
   pushUndo();
   const created = [];
   for (const orig of raw) {
     const copy = JSON.parse(JSON.stringify(orig));
     copy.id = idMap.get(orig.id);
-    if (layer === 'base') delete copy.layer;
-    else copy.layer = layer;
+    if (layer === 'base') {
+      delete copy.layer;
+      delete copy.side;
+    } else {
+      copy.layer = layer;
+      if (targetSide === 'back') copy.side = 'back';
+      else delete copy.side;
+    }
     if (copy.boxId && idMap.has(copy.boxId)) copy.boxId = idMap.get(copy.boxId);
     if (copy.type === 'arrow') {
       if (copy.from && idMap.has(copy.from)) copy.from = idMap.get(copy.from);
@@ -2587,11 +2595,16 @@ function copySelectionToSheet(layer) {
     boardIndex.onAdd(b, copy);
     created.push(copy.id);
   }
-  if (layer !== 'base' && !sheet.shown) sheet.shown = true;
+  if (layer !== 'base') {
+    if (!sheet.shown) sheet.shown = true;
+    sheet.side = targetSide;
+    b.sheet = layer;
+  }
   selection = new Set(created);
   save();
   render();
-  const targetLabel = layer === 'base' ? 'the board' : sheet.name.toLowerCase();
+  const sideLabel = layer !== 'base' && targetSide === 'back' ? ' (Back side — Front stays locked)' : '';
+  const targetLabel = layer === 'base' ? 'the board' : `${sheet.name.toLowerCase()}${sideLabel}`;
   setStatus(`Copied ${created.length} item${created.length === 1 ? '' : 's'} to ${targetLabel}.`);
 }
 
@@ -2638,25 +2651,52 @@ function carrySheetToHolder(layer) {
   }
 }
 
-function moveSelectionToSheet(layer) {
+function moveSelectionToSheet(layer, side = 'front') {
   const b = board();
   const sheet = sheetOf(b, layer);
   if (!sheet) return;
   const items = [...selection].map(itemById).filter(Boolean);
   if (!items.length) return;
+  const targetSide = layer === 'base' ? 'front' : (side === 'back' ? 'back' : 'front');
   pushUndo();
-  for (const it of items) setItemLayer(it, layer);
-  if (layer !== 'base' && !sheet.shown) sheet.shown = true;
+  for (const it of items) {
+    setItemLayer(it, layer);
+    if (layer !== 'base' && targetSide === 'back') it.side = 'back';
+    else delete it.side;
+  }
+  if (layer !== 'base') {
+    if (!sheet.shown) sheet.shown = true;
+    sheet.side = targetSide;
+    b.sheet = layer;
+  }
   save();
   render();
   if (layer === 'base') {
     setStatus(items.length === 1 ? 'Put it back on the board.' : `Put ${items.length} items back on the board.`);
   } else {
     const name = sheet.name.toLowerCase();
+    const sideHint = targetSide === 'back' ? ' (Back side — Front layout stays locked)' : '';
     setStatus(items.length === 1
-      ? `Moved it to ${name} — the sheet is on so you can still see it.`
-      : `Moved ${items.length} items to ${name} — the sheet is on so you can still see them.`);
+      ? `Moved it to ${name}${sideHint}.`
+      : `Moved ${items.length} items to ${name}${sideHint}.`);
   }
+}
+
+function flipSheetSide(layer, side) {
+  const b = board();
+  const targetId = layer && layer !== 'base' ? layer : (b.sheet !== 'base' ? b.sheet : 'tracing');
+  const sheet = sheetOf(b, targetId);
+  if (!sheet || sheet.kind === 'board') return;
+  const nextSide = side === 'front' || side === 'back' ? side : (sheet.side === 'back' ? 'front' : 'back');
+  sheet.side = nextSide;
+  sheet.shown = true;
+  b.sheet = sheet.id;
+  selection.clear();
+  save();
+  render();
+  setStatus(nextSide === 'back'
+    ? `Flipped ${sheet.name} to Back side — Front layout stays locked & visible through the sheet.`
+    : `Flipped ${sheet.name} to Front side — Back marks stay locked underneath.`);
 }
 
 function startBox(e) {
@@ -3507,7 +3547,10 @@ function authorName() {
 
 function addItem(item) {
   const layer = activeLayer();
-  if (layer !== 'base') item.layer = layer;
+  if (layer !== 'base') {
+    item.layer = layer;
+    if (sheetOf(board(), layer)?.side === 'back' && !item.side) item.side = 'back';
+  }
   // Where and when this item first appeared; copies keep their maker's origin.
   if (!item.origin) {
     item.origin = { board: board().id, at: new Date().toISOString(), by: authorName() };
@@ -3526,21 +3569,32 @@ function applyLayers() {
   for (const it of b.items) {
     const layer = layerOf(it);
     const visible = sheetShown(layer);
+    const sh = layer !== 'base' ? sheetOf(b, layer) : null;
+    const otherSide = Boolean(sh && sh.kind !== 'board' && ((it.side === 'back' ? 'back' : 'front') !== (sh.side === 'back' ? 'back' : 'front')));
+    const interactive = visible && !otherSide;
     const el = maps[it.type]?.get(it.id);
     if (el) {
       el.style.display = visible ? '' : 'none';
-      // Anything you can see you can touch: a shown sheet is reachable from
-      // any sheet, so its notes can be moved, edited and restacked.
-      el.style.pointerEvents = visible ? '' : 'none';
+      el.style.pointerEvents = interactive ? '' : 'none';
+      if (otherSide) el.dataset.otherSide = '1';
+      else delete el.dataset.otherSide;
     }
     if (it.type === 'box') {
       const g = shapeEls.get(it.id);
-      if (g) g.style.display = visible ? '' : 'none';
+      if (g) {
+        g.style.display = visible ? '' : 'none';
+        if (otherSide) g.dataset.otherSide = '1';
+        else delete g.dataset.otherSide;
+      }
     }
     if (it.type === 'arrow') {
       const parts = linkEls.get(it.id);
       if (parts) {
-        for (const part of [parts.curve, parts.head]) part.style.display = visible ? '' : 'none';
+        for (const part of [parts.curve, parts.head]) {
+          part.style.display = visible ? '' : 'none';
+          if (otherSide) part.dataset.otherSide = '1';
+          else delete part.dataset.otherSide;
+        }
       }
     }
   }
@@ -4292,12 +4346,20 @@ function menuGroupsAt(p, itemEl) {
       actions.push({ label: 'Move to board', hint: 'Commit', action: () => moveSelectionToSheet('base') });
     }
     if (one !== 'tracing') {
-      actions.push({ label: 'Copy to tracing paper', action: () => copySelectionToSheet('tracing') });
-      actions.push({ label: 'Move to tracing paper', action: () => moveSelectionToSheet('tracing') });
+      actions.push({ label: 'Copy to tracing paper', action: () => copySelectionToSheet('tracing', 'front') });
+      actions.push({ label: 'Copy to tracing (Back side)', hint: 'Protect front', action: () => copySelectionToSheet('tracing', 'back') });
+      actions.push({ label: 'Move to tracing paper', action: () => moveSelectionToSheet('tracing', 'front') });
+    } else {
+      const curSide = sel[0]?.side === 'back' ? 'back' : 'front';
+      actions.push({ label: curSide === 'back' ? 'Move to Tracing (Front side)' : 'Transfer to Tracing (Back side)', hint: 'Flip side', action: () => moveSelectionToSheet('tracing', curSide === 'back' ? 'front' : 'back') });
     }
     if (one !== 'film') {
-      actions.push({ label: 'Copy to clear film', action: () => copySelectionToSheet('film') });
-      actions.push({ label: 'Move to clear film', action: () => moveSelectionToSheet('film') });
+      actions.push({ label: 'Copy to clear film', action: () => copySelectionToSheet('film', 'front') });
+      actions.push({ label: 'Copy to clear film (Back side)', hint: 'Protect front', action: () => copySelectionToSheet('film', 'back') });
+      actions.push({ label: 'Move to clear film', action: () => moveSelectionToSheet('film', 'front') });
+    } else {
+      const curSide = sel[0]?.side === 'back' ? 'back' : 'front';
+      actions.push({ label: curSide === 'back' ? 'Move to Clear Film (Front side)' : 'Transfer to Clear Film (Back side)', hint: 'Flip side', action: () => moveSelectionToSheet('film', curSide === 'back' ? 'front' : 'back') });
     }
   }
   if (sel.length) {

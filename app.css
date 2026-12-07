@@ -2797,3 +2797,9 @@ body[data-surface="black"] .box.flow.container .box-label {
     max-height: 44dvh !important;
   }
 }
+
+/* Opposite side of Tracing Paper / Clear Film stays visible through the sheet but locked against accidental edits */
+[data-other-side="1"] {
+  opacity: 0.72 !important;
+  pointer-events: none !important;
+}
