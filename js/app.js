@@ -572,7 +572,7 @@ function arrowShape(it, ends) {
     const route = style.line === 'routed' && ends.route?.length
       ? ends.route
       : style.line === 'orthogonal'
-        ? routeOrthogonal(ends.p1, ends.p2, ends.fromRect, ends.toRect)
+        ? routeOrthogonal(ends.p1, ends.p2, ends.fromRect, ends.toRect, 22, ends.obstacles)
         : [];
     const points = [ends.p1, ...route, ends.p2].filter((p, i, all) => (
       i === 0 || Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) > 0.5
@@ -650,7 +650,14 @@ function arrowEnds(a) {
     const p2 = (a.toPort && portPoint(to, a.toPort))
       || autoPorts?.p2
       || edgePoint(to, route.at(-1) || centre(from));
-    return { p1, p2, route, fromRect, toRect };
+    const obstacles = (a.line === 'orthogonal' && !route.length)
+      ? board().items
+        .filter((it) => it && it.id !== a.from && it.id !== a.to && !it.container && !it.material
+          && (it.type === 'note' || it.type === 'box') && it.w != null && it.h != null
+          && layerOf(it) === layerOf(a))
+        .map(itemRect)
+      : null;
+    return { p1, p2, route, fromRect, toRect, obstacles };
   }
   if (from) {
     const target = route.at(-1) || { x: a.x2, y: a.y2 };
@@ -2275,10 +2282,19 @@ function startMove(e) {
   const carried = new Set();
   for (const it of b.items) {
     if (it.type !== 'box' || !ids.has(it.id)) continue;
-    for (const note of b.items) {
-      if (note.type === 'note' && note.boxId === it.id && !ids.has(note.id)) {
-        ids.add(note.id);
-        carried.add(note.id);
+    const isHolder = Boolean(it.container || it.shape === 'swimlane');
+    for (const child of b.items) {
+      if (ids.has(child.id) || child.type === 'arrow' || child.type === 'stroke') continue;
+      if (child.type === 'note' && child.boxId === it.id) {
+        ids.add(child.id);
+        carried.add(child.id);
+      } else if (isHolder && child.w != null && child.h != null && layerOf(child) === layerOf(it)) {
+        const cx = child.x + child.w / 2;
+        const cy = child.y + child.h / 2;
+        if (cx >= it.x && cx <= it.x + it.w && cy >= it.y && cy <= it.y + it.h) {
+          ids.add(child.id);
+          carried.add(child.id);
+        }
       }
     }
   }
@@ -4217,6 +4233,17 @@ function menuGroupsAt(p, itemEl) {
     groups.push([
       { label: 'Edit label', hint: 'Double-click', action: () => beginLabelEdit(boxEls.get(target.id), target) },
       { label: 'Edit in dialog…', hint: 'Formatting', action: () => openEditDialog(target) },
+      {
+        label: target.container ? '☑ Hold what’s inside' : '☐ Hold what’s inside',
+        hint: 'Group',
+        action: () => {
+          pushUndo();
+          target.container = !target.container;
+          save();
+          render();
+          setStatus(target.container ? 'Shape now holds items inside it when dragged.' : 'Shape no longer holds items inside it.');
+        },
+      },
       { label: 'Colour…', hint: colourHint(), action: openColourForSelection },
     ]);
   } else {

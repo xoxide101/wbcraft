@@ -2749,3 +2749,51 @@ body[data-surface="black"] #menu {
   padding: 2px 7px;
   font-size: 10.5px;
 }
+
+/* Fix Container Box Label (Compact Top-Left Tab, Never Oversized Cream Slab) */
+.box.container .box-label,
+.box.flow.container .box-label {
+  position: absolute !important;
+  top: -13px !important;
+  left: 12px !important;
+  right: auto !important;
+  bottom: auto !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: calc(100% - 24px) !important;
+  padding: 2px 10px !important;
+  display: inline-block !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  border-radius: 6px !important;
+  background: rgba(255, 252, 240, 0.94) !important;
+  border: 1px solid rgba(32, 31, 30, 0.18) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1) !important;
+  transform: none !important;
+  color: #201f1e !important;
+}
+body[data-surface="black"] .box.container .box-label,
+body[data-surface="black"] .box.flow.container .box-label {
+  background: rgba(37, 36, 35, 0.94) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  color: #f3f2f1 !important;
+}
+
+/* Smooth Responsive Width Shrinking + Zero Overlap with Right-Edge Sliders on Phone Width */
+.fc-stencil-dock:not(.collapsed) {
+  width: clamp(172px, 22vw, 252px) !important;
+}
+@media (max-width: 860px) and (min-width: 641px) {
+  .fc-stencil-dock:not(.collapsed) {
+    width: clamp(164px, 26vw, 212px) !important;
+  }
+}
+@media (max-width: 640px) {
+  .fc-stencil-dock:not(.collapsed) {
+    left: 8px !important;
+    right: 54px !important;
+    width: auto !important;
+    bottom: 8px !important;
+    max-height: 44dvh !important;
+  }
+}

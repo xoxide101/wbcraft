@@ -100,9 +100,40 @@ function simplifyOrtho(pts) {
   return out;
 }
 
+function segHitsRect(a, b, r, pad = 6) {
+  const minX = Math.min(a.x, b.x);
+  const maxX = Math.max(a.x, b.x);
+  const minY = Math.min(a.y, b.y);
+  const maxY = Math.max(a.y, b.y);
+  return maxX > r.x - pad && minX < r.x + r.w + pad && maxY > r.y - pad && minY < r.y + r.h + pad;
+}
+
+function pathHitsObstacles(pts, obstacles) {
+  if (!obstacles || !obstacles.length) return [];
+  const hit = [];
+  for (let o = 0; o < obstacles.length; o += 1) {
+    const r = obstacles[o];
+    for (let i = 1; i < pts.length; i += 1) {
+      if (segHitsRect(pts[i - 1], pts[i], r, 6)) {
+        hit.push(r);
+        break;
+      }
+    }
+  }
+  return hit;
+}
+
+function pathLength(pts) {
+  let len = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  }
+  return len;
+}
+
 // Visio-style orthogonal router: exits perpendicular to source port and enters perpendicular to target port,
-// detouring cleanly around shapes when ports face away or overlap.
-export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 22) {
+// detouring cleanly around shapes and intermediate obstacles when ports face away or cross items.
+export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 22, obstacles = null) {
   const n1x = p1.nx ?? (Math.abs(p2.x - p1.x) >= Math.abs(p2.y - p1.y) ? Math.sign(p2.x - p1.x) || 1 : 0);
   const n1y = p1.ny ?? (n1x ? 0 : Math.sign(p2.y - p1.y) || 1);
   const n2x = p2.nx ?? -n1x;
@@ -122,11 +153,9 @@ export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 2
       const mx = (s1.x + s2.x) / 2;
       pts.push({ x: mx, y: s1.y }, { x: mx, y: s2.y });
     } else if (Math.sign(n1x) === Math.sign(n2x)) {
-      // Same side (E->E or W->W): C-route outside both
       const outerX = n1x > 0 ? Math.max(s1.x, s2.x) : Math.min(s1.x, s2.x);
       pts.push({ x: outerX, y: s1.y }, { x: outerX, y: s2.y });
     } else {
-      // Facing away / reversed: detour around top or bottom of shapes
       const minY = Math.min(fromRect ? fromRect.y : p1.y, toRect ? toRect.y : p2.y) - stub;
       const maxY = Math.max(fromRect ? fromRect.y + fromRect.h : p1.y, toRect ? toRect.y + toRect.h : p2.y) + stub;
       const midY = (fromRect && toRect && Math.abs(fromRect.cy - toRect.cy) > (fromRect.h + toRect.h) / 2 + stub)
@@ -141,11 +170,9 @@ export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 2
       const my = (s1.y + s2.y) / 2;
       pts.push({ x: s1.x, y: my }, { x: s2.x, y: my });
     } else if (Math.sign(n1y) === Math.sign(n2y)) {
-      // Same side (N->N or S->S): C-route outside both
       const outerY = n1y > 0 ? Math.max(s1.y, s2.y) : Math.min(s1.y, s2.y);
       pts.push({ x: s1.x, y: outerY }, { x: s2.x, y: outerY });
     } else {
-      // Facing away / reversed: detour around left or right of shapes
       const minX = Math.min(fromRect ? fromRect.x : p1.x, toRect ? toRect.x : p2.x) - stub;
       const maxX = Math.max(fromRect ? fromRect.x + fromRect.w : p1.x, toRect ? toRect.x + toRect.w : p2.x) + stub;
       const midX = (fromRect && toRect && Math.abs(fromRect.cx - toRect.cx) > (fromRect.w + toRect.w) / 2 + stub)
@@ -154,7 +181,6 @@ export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 2
       pts.push({ x: midX, y: s1.y }, { x: midX, y: s2.y });
     }
   } else if (horiz1 && !horiz2) {
-    // Horizontal exit -> Vertical entry (L-route when unobstructed)
     const goodCorner = ((s2.x - s1.x) * n1x >= -1) && ((s1.y - s2.y) * n2y >= -1);
     if (goodCorner) {
       pts.push({ x: s2.x, y: s1.y });
@@ -163,7 +189,6 @@ export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 2
       pts.push({ x: mx, y: s1.y }, { x: mx, y: s2.y });
     }
   } else {
-    // Vertical exit -> Horizontal entry
     const goodCorner = ((s2.y - s1.y) * n1y >= -1) && ((s1.x - s2.x) * n2x >= -1);
     if (goodCorner) {
       pts.push({ x: s1.x, y: s2.y });
@@ -174,9 +199,37 @@ export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 2
   }
 
   pts.push(s2, p2);
-  // Return interior waypoints only (caller prepends p1 and appends p2)
-  const clean = simplifyOrtho(pts);
-  return clean.slice(1, -1);
+  let best = simplifyOrtho(pts);
+
+  // If the default route crosses an intermediate note or shape, test clean detours around it
+  if (obstacles && obstacles.length) {
+    const blockers = pathHitsObstacles(best, obstacles);
+    if (blockers.length) {
+      const minX = Math.min(...blockers.map((r) => r.x)) - stub;
+      const maxX = Math.max(...blockers.map((r) => r.x + r.w)) + stub;
+      const minY = Math.min(...blockers.map((r) => r.y)) - stub;
+      const maxY = Math.max(...blockers.map((r) => r.y + r.h)) + stub;
+      const candidates = [
+        simplifyOrtho([p1, s1, { x: s1.x, y: minY }, { x: s2.x, y: minY }, s2, p2]),
+        simplifyOrtho([p1, s1, { x: s1.x, y: maxY }, { x: s2.x, y: maxY }, s2, p2]),
+        simplifyOrtho([p1, s1, { x: minX, y: s1.y }, { x: minX, y: s2.y }, s2, p2]),
+        simplifyOrtho([p1, s1, { x: maxX, y: s1.y }, { x: maxX, y: s2.y }, s2, p2]),
+      ];
+      let bestHits = blockers.length;
+      let bestLen = pathLength(best);
+      for (const cand of candidates) {
+        const hits = pathHitsObstacles(cand, obstacles).length;
+        const len = pathLength(cand);
+        if (hits < bestHits || (hits === bestHits && len < bestLen)) {
+          best = cand;
+          bestHits = hits;
+          bestLen = len;
+        }
+      }
+    }
+  }
+
+  return best.slice(1, -1);
 }
 
 // Smart alignment guides while dragging a selection against neighbor edges & centers.

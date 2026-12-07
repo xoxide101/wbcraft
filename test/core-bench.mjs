@@ -135,6 +135,17 @@ function makeLargeBoard(nShapes = 500, nLinks = 600) {
   checkOrtho(portPoint(a, 'e'), portPoint(b, 'n'), itemRect(a), itemRect(b), 'L-route');
   checkOrtho(portPoint(a, 'w'), portPoint(b, 'e'), itemRect(a), itemRect(b), 'Detour-route');
 
+  // Obstacle avoidance: route between left & right boxes should detour around a blocking note in between
+  const left = { id: 'l', type: 'box', x: 0, y: 100, w: 100, h: 60 };
+  const right = { id: 'r', type: 'box', x: 400, y: 100, w: 100, h: 60 };
+  const blocker = { x: 190, y: 80, w: 120, h: 100 };
+  const avoided = routeOrthogonal(portPoint(left, 'e'), portPoint(right, 'w'), itemRect(left), itemRect(right), 22, [blocker]);
+  const avoidPts = [portPoint(left, 'e'), ...avoided, portPoint(right, 'w')];
+  assert.ok(avoided.some((pt) => pt.y < blocker.y || pt.y > blocker.y + blocker.h), 'orthogonal router detours around blocking note');
+  for (let i = 1; i < avoidPts.length; i++) {
+    assert.ok(Math.abs(avoidPts[i].x - avoidPts[i - 1].x) < 0.5 || Math.abs(avoidPts[i].y - avoidPts[i - 1].y) < 0.5, 'detour stays strictly orthogonal');
+  }
+
   // Smart alignment guides snap moving shape's left edge to neighbor's left edge
   const origin = new Map([['a', { x: 0, y: 0, w: 120, h: 60 }]]);
   const snap = computeSnapGuides(['a'], origin, 257, 10, [a, b], () => 'base', 'base', 8);

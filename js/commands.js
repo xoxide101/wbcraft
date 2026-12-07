@@ -10,6 +10,8 @@
 //   window.CraftBoard.run('stack', { id: note.id, mode: 'back' })
 //   document.addEventListener('wbcraft:change', (e) => …)
 
+const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
+
 const FIELDS = {
   note: ['x', 'y', 'w', 'h', 'text', 'color', 'rot', 'boxId', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align'],
   text: ['x', 'y', 'text', 'size', 'w', 'h', 'ink', 'fontWeight', 'fontStyle', 'underline', 'align'],
