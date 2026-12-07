@@ -2879,10 +2879,10 @@ function startMove(e) {
   const carried = new Set();
   for (const it of b.items) {
     if (it.type !== 'box' || !ids.has(it.id)) continue;
-    const isHolder = Boolean(it.container || it.shape === 'swimlane');
+    const isHolder = Boolean((it.container || it.shape === 'swimlane') && it.holdInside !== false);
     for (const child of b.items) {
       if (ids.has(child.id) || child.type === 'arrow' || child.type === 'stroke') continue;
-      if (child.type === 'note' && child.boxId === it.id) {
+      if (it.holdInside !== false && child.boxId === it.id) {
         ids.add(child.id);
         carried.add(child.id);
       } else if (isHolder && child.w != null && child.h != null && layerOf(child) === layerOf(it)) {
@@ -7774,13 +7774,13 @@ function addMaterial(kind, colorId) {
     };
   } else if (kind === 'fileFolder') {
     it = {
-      id: uid(), type: 'box', material: 'fileFolder', container: true,
+      id: uid(), type: 'box', material: 'fileFolder', container: true, holdInside: false,
       x: Math.round(c.x - 170), y: Math.round(c.y - 125), w: 340, h: 250,
       label: 'File Folder', fill: '#f3d9a4', stroke: '#b7893b', ink: '#3d2a08',
     };
   } else {
     it = {
-      id: uid(), type: 'box', container: true,
+      id: uid(), type: 'box', container: true, holdInside: false,
       x: Math.round(c.x - 160), y: Math.round(c.y - 110), w: 320, h: 220,
       label: 'Group',
     };
@@ -7825,9 +7825,9 @@ function bundleSelection() {
     if (!box || box.type !== 'box') continue;
     for (const it of b.items) {
       if (rawIds.has(it.id)) continue;
-      if (it.type === 'note' && it.boxId === box.id) {
+      if (box.holdInside !== false && it.boxId === box.id) {
         rawIds.add(it.id);
-      } else if ((box.container || box.shape === 'swimlane') && it.w != null && it.h != null && layerOf(it) === layerOf(box)) {
+      } else if ((box.container || box.shape === 'swimlane') && box.holdInside !== false && it.w != null && it.h != null && layerOf(it) === layerOf(box)) {
         const cx = it.x + it.w / 2;
         const cy = it.y + it.h / 2;
         if (cx >= box.x && cx <= box.x + box.w && cy >= box.y && cy <= box.y + box.h) {
