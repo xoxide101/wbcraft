@@ -12,7 +12,7 @@ import {
 } from './vendor/wasm-sketch.js?v=1';
 import { startSync } from './sync.js?v=3';
 import { sampleBoard } from './samples.js?v=4';
-import { installCommands } from './commands.js?v=19';
+import { installCommands } from './commands.js?v=20';
 import { parseVisio } from './visio.js?v=2';
 import { BoardIndex } from './core/index.js?v=1';
 import { DeltaHistory, captureState, applyDelta } from './core/history.js?v=1';
@@ -20,7 +20,7 @@ import { saveToIDB, loadFromIDB } from './core/storage.js?v=1';
 import {
   shapePorts, portPoint, nearestPort, bestPortPair, routeOrthogonal, computeSnapGuides, itemRect,
 } from './core/geometry.js?v=2';
-import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath } from './core/shapes.js?v=2';
+import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath, shapeLabelInsets } from './core/shapes.js?v=3';
 import { LIST_STYLES, listLines } from './core/lists.js?v=1';
 import { alignItems, distributeItems, matchSize } from './core/arrange.js?v=1';
 import { initStudioDock } from './core/studio-dock.js?v=1';
@@ -1065,14 +1065,15 @@ function drawBoxes(b) {
       label.textContent = shown;
       delete label.dataset.fitKey;
     }
-    if (it.shape && !it.fontSize) {
-      const fitKey = `${shown}|${it.w}|${it.h}`;
-      if (label.dataset.fitKey !== fitKey) {
-        fitFlowLabel(label);
+    if (it.shape || it.list) {
+      const fitKey = `${shown}|${it.w}|${it.h}|${it.shape || ''}|${it.list || ''}|${it.fontSize || ''}|${it.fontWeight || ''}|${it.fontStyle || ''}|${it.underline ? 1 : 0}`;
+      if (document.activeElement !== label && label.dataset.fitKey !== fitKey) {
+        fitBoxLabel(label, it);
         label.dataset.fitKey = fitKey;
       }
     } else if (label.dataset.fitKey) {
       delete label.dataset.fitKey;
+      label.style.padding = '';
     }
   }
   for (const [id, el] of boxEls) {
@@ -1386,18 +1387,38 @@ function flowPath(shape, w, h) {
   return visioFlowPath(shape, w, h);
 }
 
-// The inside of a shape is smaller than its box, so shrink the label until the
-// words fit rather than clipping them.
-function fitFlowLabel(label) {
+// The inside of a shape is smaller than its box, so the label gets that inner
+// space as padding (in pixels, from the shape itself) and then takes the largest
+// type size that still fits it. Resizing or a longer label re-runs the fit, so
+// words stay inside at every scale instead of being clipped.
+function fitBoxLabel(label, it) {
   if (!label) return;
-  let size = 14;
-  label.style.fontSize = `${size}px`;
-  let guard = 0;
-  while ((label.scrollHeight > label.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1) && size > 8 && guard < 24) {
-    size -= 0.5;
-    label.style.fontSize = `${size}px`;
-    guard += 1;
+  if (it.shape) {
+    const pad = shapeLabelInsets(it.shape, it.w, it.h);
+    label.style.padding = `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`;
+  } else {
+    label.style.padding = '';
   }
+  const fixed = Number(it.fontSize) || 0;
+  const cap = it.shape
+    ? Math.min(56, Math.max(10, Math.min(it.w, it.h) * 0.28))
+    : Math.min(44, Math.max(9, Math.min(it.w, it.h) * 0.24));
+  let hi = fixed ? Math.min(fixed, 72) : cap;
+  const overflows = (size) => {
+    label.style.fontSize = `${size}px`;
+    return label.scrollHeight > label.clientHeight + 1 || label.scrollWidth > label.clientWidth + 1;
+  };
+  if (!overflows(hi)) {
+    label.style.fontSize = `${hi}px`;
+    return;
+  }
+  let lo = 6;
+  for (let guard = 0; guard < 9 && hi - lo > 0.5; guard += 1) {
+    const mid = (lo + hi) / 2;
+    if (overflows(mid)) hi = mid;
+    else lo = mid;
+  }
+  label.style.fontSize = `${Math.max(6, Math.floor(lo * 2) / 2)}px`;
 }
 
 function boxShapeMarkup(it, stroke) {
@@ -4872,12 +4893,26 @@ function boardSvg(only = null) {
         }
       }
       if (it.label) {
-        const size = Math.max(9, Number(it.fontSize) || 15);
-        const lines = svgLines(boxLabelText(it), Math.max(6, Math.floor(it.w / (size * 0.55))));
+        const pad = it.shape
+          ? shapeLabelInsets(it.shape, it.w, it.h)
+          : { top: 14, right: 16, bottom: 14, left: 16 };
+        const innerW = Math.max(12, it.w - pad.left - pad.right);
+        const innerH = Math.max(12, it.h - pad.top - pad.bottom);
+        const shown = boxLabelText(it);
+        const fixed = Number(it.fontSize) || 0;
+        const cap = it.shape
+          ? Math.min(56, Math.max(10, Math.min(it.w, it.h) * 0.28))
+          : Math.min(44, Math.max(9, Math.min(it.w, it.h) * 0.24));
+        let size = fixed ? Math.min(fixed, 72) : cap;
+        let lines = svgLines(shown, Math.max(4, Math.floor(innerW / (size * 0.55))));
+        while (size > 6 && lines.length * size * 1.25 > innerH) {
+          size = Math.max(6, Math.round((size - 0.5) * 2) / 2);
+          lines = svgLines(shown, Math.max(4, Math.floor(innerW / (size * 0.55))));
+        }
         const lh = size * 1.25;
-        const startY = it.container ? 12 + size : it.h / 2 - ((lines.length - 1) * lh) / 2;
+        const startY = it.container ? 12 + size : pad.top + innerH / 2 - ((lines.length - 1) * lh) / 2;
         const align = it.align === 'left' ? 'start' : it.align === 'right' ? 'end' : 'middle';
-        const tx = it.align === 'left' ? 12 : it.align === 'right' ? it.w - 12 : it.w / 2;
+        const tx = it.container ? 12 : it.align === 'left' ? pad.left : it.align === 'right' ? it.w - pad.right : pad.left + innerW / 2;
         out.push(`<text x="${tx}" y="${startY}" text-anchor="${align}" dominant-baseline="middle" font-family="Segoe Print, Bradley Hand, Comic Sans MS, cursive" font-size="${size}" font-weight="${it.fontWeight || 400}" font-style="${it.fontStyle || 'normal'}"${it.underline ? ' text-decoration="underline"' : ''} fill="${it.ink || '#3a2c05'}">`);
         lines.forEach((line, i) => out.push(`<tspan x="${tx}" y="${startY + i * lh}">${svgEscape(line)}</tspan>`));
         out.push('</text>');

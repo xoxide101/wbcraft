@@ -5,7 +5,7 @@ import { DeltaHistory, captureState, applyDelta } from '../js/core/history.js';
 import {
   shapePorts, portPoint, nearestPort, bestPortPair, routeOrthogonal, computeSnapGuides, itemRect,
 } from '../js/core/geometry.js';
-import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath } from '../js/core/shapes.js';
+import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath, shapeLabelInsets } from '../js/core/shapes.js';
 import { alignItems, distributeItems, matchSize } from '../js/core/arrange.js';
 import { LIST_STYLES, listMarker, listLines, romanNumeral, alphaNumeral } from '../js/core/lists.js';
 
@@ -197,6 +197,19 @@ function makeLargeBoard(nShapes = 500, nLinks = 600) {
   assert.equal(s2.w, 100);
   assert.equal(s2.h, 50);
   console.log(`ok   Visio Shape Packs (${Object.keys(ALL_SHAPES).length} shapes: flowchart, network, UML, mind map, things) & Arrange (Align, Distribute, Match Size)`);
+}
+
+// 2c-2. Every shape leaves usable inner space at every size
+{
+  for (const id of Object.keys(ALL_SHAPES)) {
+    for (const [w, h] of [[40, 40], [90, 45], [180, 90], [90, 180], [400, 220]]) {
+      const p = shapeLabelInsets(id, w, h);
+      assert.ok(p.left >= 0 && p.right >= 0 && p.top >= 0 && p.bottom >= 0, `${id} insets are positive`);
+      assert.ok(p.left + p.right < w, `${id} keeps width at ${w}x${h}`);
+      assert.ok(p.top + p.bottom < h, `${id} keeps height at ${w}x${h}`);
+    }
+  }
+  console.log('ok   Shape label insets leave inside space at every size');
 }
 
 // 2d. List markers for box text

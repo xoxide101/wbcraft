@@ -529,6 +529,7 @@ body[data-surface="black"] .box .box-label { background: rgba(255, 226, 130, 0.9
   transform: none;
   display: grid;
   align-content: center;
+  justify-items: stretch;
   max-width: none;
   max-height: none;
   padding: 14px 18px;
@@ -545,11 +546,10 @@ body[data-surface="black"] .box .box-label { background: rgba(255, 226, 130, 0.9
 }
 body[data-surface="black"] .box .box-label.listed { color: #f2e6c8; }
 .box.flow .box-label.listed {
-  padding: 12%;
   align-content: center;
   text-align: left;
   white-space: pre-wrap;
-  overflow: auto;
+  overflow: hidden;
   color: #2e2a22;
 }
 
@@ -561,9 +561,10 @@ body[data-surface="black"] .box .box-label.listed { color: #f2e6c8; }
   right: 0;
   bottom: 0;
   transform: none;
-  display: flex;
+  display: grid;
   align-items: center;
-  justify-content: center;
+  justify-items: stretch;
+  /* Inline padding is set from the shape's own interior in app.js. */
   padding: 12%;
   max-width: none;
   max-height: none;
@@ -579,15 +580,6 @@ body[data-surface="black"] .box .box-label.listed { color: #f2e6c8; }
   font-size: 14px;
   color: #2e2a22;
 }
-.box.flow .box-label.long { font-size: 12px; }
-/* The slanted and round outlines leave less room inside. */
-.box.flow[data-shape="decision"] .box-label { padding: 26% 20%; }
-.box.flow[data-shape="hexagon"] .box-label { padding: 10% 17%; }
-.box.flow[data-shape="data"] .box-label { padding: 12% 20%; }
-.box.flow[data-shape="document"] .box-label { padding: 12% 12% 20%; }
-.box.flow[data-shape="database"] .box-label { padding: 20% 12% 14%; }
-.box.flow[data-shape="circle"] .box-label { padding: 20%; }
-.box.flow[data-shape="cloud"] .box-label { padding: 18% 16%; }
 .box.flow .box-label[contenteditable="true"] {
   overflow: auto;
   align-items: center;

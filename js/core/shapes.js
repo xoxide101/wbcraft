@@ -100,6 +100,61 @@ export const ALL_SHAPES = Object.fromEntries(
   SHAPE_PACKS.flatMap((p) => p.shapes),
 );
 
+// The space inside a shape that words can actually use, in pixels, at any size.
+// Symmetric shapes return even insets; slanted and cut shapes keep the text
+// away from the narrow end. The label box is then centred in what is left.
+export function shapeLabelInsets(shape, w, h) {
+  const pad = (top, right, bottom, left) => ({
+    top: Math.max(2, h * top),
+    right: Math.max(2, w * right),
+    bottom: Math.max(2, h * bottom),
+    left: Math.max(2, w * left),
+  });
+  switch (shape) {
+    case 'process': return pad(0.14, 0.09, 0.14, 0.09);
+    case 'terminator': return pad(0.2, 0.11, 0.2, 0.11);
+    case 'decision': return pad(0.28, 0.26, 0.28, 0.26);
+    case 'data': return pad(0.16, 0.18, 0.16, 0.18);
+    case 'document': return pad(0.1, 0.1, 0.24, 0.1);
+    case 'database': return pad(0.24, 0.1, 0.16, 0.1);
+    case 'hexagon': return pad(0.12, 0.17, 0.12, 0.17);
+    case 'circle': {
+      const side = Math.min(w, h) / Math.SQRT2;
+      return { top: (h - side) / 2, right: (w - side) / 2, bottom: (h - side) / 2, left: (w - side) / 2 };
+    }
+    case 'cloud': return pad(0.2, 0.16, 0.24, 0.16);
+    case 'manualInput': return pad(0.26, 0.12, 0.1, 0.12);
+    case 'delay': return pad(0.14, 0.22, 0.14, 0.1);
+    case 'display': return pad(0.14, 0.2, 0.14, 0.2);
+    case 'internalStorage': return pad(0.22, 0.08, 0.22, 0.08);
+    case 'offPage': return pad(0.1, 0.1, 0.32, 0.1);
+    case 'subprocess': return pad(0.1, 0.17, 0.1, 0.17);
+    case 'swimlane': return pad(0.3, 0.06, 0.06, 0.06);
+    case 'cylinder': return pad(0.2, 0.14, 0.16, 0.14);
+    case 'mindCentral': return pad(0.16, 0.1, 0.16, 0.1);
+    case 'mindTopic': return pad(0.12, 0.1, 0.12, 0.1);
+    case 'mindBranch': return pad(0.12, 0.1, 0.12, 0.1);
+    case 'mindIdea': return pad(0.18, 0.18, 0.18, 0.18);
+    case 'mindThought': return pad(0.22, 0.18, 0.26, 0.18);
+    case 'mindBracket': return pad(0.12, 0.08, 0.12, 0.3);
+    case 'mindRing': return pad(0.26, 0.26, 0.26, 0.26);
+    case 'folder': return pad(0.32, 0.12, 0.1, 0.12);
+    case 'fileCard': return pad(0.1, 0.12, 0.1, 0.12);
+    case 'tag': return pad(0.12, 0.24, 0.12, 0.18);
+    case 'speech': return pad(0.12, 0.12, 0.32, 0.12);
+    case 'window': return pad(0.26, 0.1, 0.1, 0.1);
+    case 'frame': return pad(0.16, 0.16, 0.16, 0.16);
+    case 'triangle': return pad(0.48, 0.32, 0.1, 0.32);
+    case 'star': return pad(0.3, 0.3, 0.3, 0.3);
+    case 'chevron': return pad(0.18, 0.26, 0.18, 0.26);
+    case 'callout': return pad(0.12, 0.12, 0.32, 0.12);
+    case 'actor': return pad(0.38, 0.2, 0.06, 0.2);
+    case 'diamondCard': return pad(0.12, 0.18, 0.12, 0.18);
+    case 'blockArrow': return pad(0.16, 0.3, 0.16, 0.1);
+    default: return pad(0.12, 0.1, 0.12, 0.1);
+  }
+}
+
 export function visioFlowPath(shape, w, h) {
   const r = Math.min(h / 2, 36);
   switch (shape) {

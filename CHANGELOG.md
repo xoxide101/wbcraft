@@ -3,6 +3,16 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.15.1
+
+- **Shape labels now use the shape's real inside.** Each outline has its own
+  inner box — slanted, round, cut and banded shapes keep words away from the
+  narrow edges — and the label is centred in that box instead of the bounding
+  rectangle. Type grows to fill the available room and shrinks only when the
+  words would not fit, so labels stay inside from tiny shapes to large ones.
+- Labels with a list get the same fit in plain boxes, and the SVG export uses
+  the same inner boxes and fitting rule as the board.
+
 ## 0.15.0
 
 - **Lists in any box.** The edit dialog has a new **List** menu: bullets,
