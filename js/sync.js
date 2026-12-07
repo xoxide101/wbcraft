@@ -133,6 +133,16 @@ export function startSync({ getBoards, applyRemote, onStatus } = {}) {
       setStatus('local');
       return;
     }
+    // Avoid noisy 404 probes on static hosts (port 80/443) unless ?sync=1 or a custom dev/sync port is active
+    const params = new URLSearchParams(location.search);
+    const wantsSync =
+      params.get('sync') === '1' ||
+      params.get('live') === '1' ||
+      (location.port && location.port !== '80' && location.port !== '443');
+    if (!wantsSync) {
+      setStatus('local');
+      return;
+    }
     try {
       const health = await request(apiUrl('health'), {}, 1600);
       if (!health.ok) throw new Error('no api');

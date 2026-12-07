@@ -62,13 +62,23 @@ export function initProTools(ctx) {
 
   // Quick edge buttons (Fill, Eyedropper, Lasso, Smudge) + collapse toggle
   const edgeToggle = document.getElementById('fc-edge-toggle');
+  let edgeUserToggled = false;
+  function setEdgeCollapsed(collapsed) {
+    if (!edge || !edgeToggle) return;
+    edge.classList.toggle('collapsed', collapsed);
+    edgeToggle.setAttribute('aria-expanded', String(!collapsed));
+    edgeToggle.textContent = collapsed ? '◀' : '▶';
+    edgeToggle.title = collapsed ? 'Expand brush controls' : 'Minimize brush controls';
+  }
   if (edge && edgeToggle) {
     edgeToggle.addEventListener('click', () => {
-      const collapsed = edge.classList.toggle('collapsed');
-      edgeToggle.setAttribute('aria-expanded', String(!collapsed));
-      edgeToggle.textContent = collapsed ? '◀' : '▶';
-      edgeToggle.title = collapsed ? 'Expand brush controls' : 'Minimize brush controls';
+      edgeUserToggled = true;
+      setEdgeCollapsed(!edge.classList.contains('collapsed'));
     });
+    if (window.innerWidth <= 760) setEdgeCollapsed(true);
+    window.addEventListener('resize', () => {
+      if (!edgeUserToggled) setEdgeCollapsed(window.innerWidth <= 760);
+    }, { passive: true });
   }
   if (edge) {
     for (const btn of edge.querySelectorAll('[data-edge-tool]')) {
