@@ -814,8 +814,24 @@ function applyView() {
   const b = board();
   if (!b) return;
   document.body.dataset.surface = b.surface;
-  world.style.transform = `translate3d(${b.view.x}px, ${b.view.y}px, 0) scale(${b.view.scale})`;
+  // Use 2D translate + scale (not translate3d) so browsers re-rasterize crisp vectors & text at high zoom
+  world.style.transform = `translate(${b.view.x}px, ${b.view.y}px) scale(${b.view.scale})`;
   worldSheets.style.transform = world.style.transform;
+  // Adaptive multi-scale drafting grid: subdivides smoothly as you zoom in & keeps pin dots razor-sharp
+  const pinPat = document.getElementById('pin-dots');
+  if (pinPat) {
+    const sc = b.view.scale || 1;
+    const step = sc >= 3.2 ? 6.5 : sc >= 1.6 ? 13 : sc >= 0.45 ? 26 : 52;
+    const dotR = Math.max(0.18, Math.min(2.6, 1.15 / sc));
+    pinPat.setAttribute('width', String(step));
+    pinPat.setAttribute('height', String(step));
+    const dot = pinPat.firstElementChild;
+    if (dot) {
+      dot.setAttribute('cx', String(dotR));
+      dot.setAttribute('cy', String(dotR));
+      dot.setAttribute('r', dotR.toFixed(3));
+    }
+  }
   zoomLabel.textContent = `${Math.round(b.view.scale * 100)}%`;
   surfaceSelect.value = b.surface;
   const layer = activeLayer();
