@@ -137,8 +137,11 @@ function normItem(raw, layerOverride) {
       it.w = clampNum(raw.w, 20, 20000, 320);
       it.h = clampNum(raw.h, 20, 20000, 240);
       it.label = str(raw.label, 'group');
-      if (['process', 'decision', 'terminator', 'data', 'document', 'database', 'hexagon', 'circle', 'cloud', 'manualInput', 'delay', 'display', 'internalStorage', 'offPage', 'subprocess'].includes(raw.shape)) {
-        it.shape = raw.shape;
+      // Any registered shape key is allowed; the catalogue lives in the client
+      // so new packs work without teaching the server about each one.
+      if (typeof raw.shape === 'string' && /^[a-z][A-Za-z0-9]{0,23}$/.test(raw.shape)) it.shape = raw.shape;
+      if (['bullet', 'decimal', 'lower-alpha', 'upper-alpha', 'lower-roman', 'upper-roman', 'padded'].includes(raw.list)) {
+        it.list = raw.list;
       }
       if (typeof raw.color === 'string' && raw.color) it.color = raw.color.slice(0, 40);
       // Styling and rotation that come back from Visio or an SVG round trip.

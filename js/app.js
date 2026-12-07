@@ -12,7 +12,7 @@ import {
 } from './vendor/wasm-sketch.js?v=1';
 import { startSync } from './sync.js?v=3';
 import { sampleBoard } from './samples.js?v=4';
-import { installCommands } from './commands.js?v=18';
+import { installCommands } from './commands.js?v=19';
 import { parseVisio } from './visio.js?v=2';
 import { BoardIndex } from './core/index.js?v=1';
 import { DeltaHistory, captureState, applyDelta } from './core/history.js?v=1';
@@ -20,7 +20,8 @@ import { saveToIDB, loadFromIDB } from './core/storage.js?v=1';
 import {
   shapePorts, portPoint, nearestPort, bestPortPair, routeOrthogonal, computeSnapGuides, itemRect,
 } from './core/geometry.js?v=2';
-import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath } from './core/shapes.js?v=1';
+import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath } from './core/shapes.js?v=2';
+import { LIST_STYLES, listLines } from './core/lists.js?v=1';
 import { alignItems, distributeItems, matchSize } from './core/arrange.js?v=1';
 import { initStudioDock } from './core/studio-dock.js?v=1';
 import { initProTools } from './core/protools.js?v=1';
@@ -258,6 +259,8 @@ const editForm = $('#edit-form');
 const editText = $('#edit-text');
 const editWhat = $('#edit-what');
 const rteSize = $('#rte-size');
+const rteList = $('#rte-list');
+const rteListWrap = $('#rte-list-wrap');
 const rteInks = $('#rte-inks');
 const inlineRte = $('#inline-rte');
 const inlineInks = $('#inline-inks');
@@ -1048,18 +1051,22 @@ function drawBoxes(b) {
     if (it.shape) el.dataset.shape = it.shape;
     else delete el.dataset.shape;
     const label = el.querySelector('.box-label');
-    label.classList.toggle('long', Boolean(it.shape) && (it.label || '').length > 24);
+    const shown = boxLabelText(it);
+    label.classList.toggle('long', Boolean(it.shape) && shown.replace(/\n/g, ' ').length > 24);
+    label.classList.toggle('listed', Boolean(it.list));
+    label.dataset.list = it.list || '';
     label.style.color = it.ink || '';
     label.style.fontSize = it.fontSize ? `${it.fontSize}px` : '';
     label.style.fontWeight = it.fontWeight ? String(it.fontWeight) : '';
     label.style.fontStyle = it.fontStyle || '';
     label.style.textDecoration = it.underline ? 'underline' : '';
     label.style.textAlign = it.align || '';
-    if (document.activeElement !== label && label.textContent !== (it.label || '')) {
-      label.textContent = it.label || '';
+    if (document.activeElement !== label && label.textContent !== shown) {
+      label.textContent = shown;
+      delete label.dataset.fitKey;
     }
     if (it.shape && !it.fontSize) {
-      const fitKey = `${it.label || ''}|${it.w}|${it.h}`;
+      const fitKey = `${shown}|${it.w}|${it.h}`;
       if (label.dataset.fitKey !== fitKey) {
         fitFlowLabel(label);
         label.dataset.fitKey = fitKey;
@@ -2090,6 +2097,12 @@ function itemWords(item) {
   return item.type === 'box' ? item.label || '' : item.text || '';
 }
 
+// A box label is plain text with one entry per line; list markers are added
+// only when it is shown, so the stored label stays clean for editing and sync.
+function boxLabelText(item) {
+  return listLines(item.label || '', item.list).join('\n');
+}
+
 function setItemField(item, key, value) {
   if (value === undefined || value === null || value === '' || value === false) delete item[key];
   else item[key] = value;
@@ -2164,6 +2177,17 @@ function openEditDialog(item) {
     rteSize.appendChild(opt);
   }
   rteSize.value = String(current);
+  rteListWrap.style.display = item.type === 'box' ? '' : 'none';
+  if (!rteList.options.length) {
+    for (const [id, name] of LIST_STYLES) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = name;
+      rteList.appendChild(opt);
+    }
+  }
+  rteList.value = item.type === 'box' && item.list ? item.list : '';
+  rteList.disabled = item.type !== 'box';
   buildRteInks(item);
   editDialog.showModal();
   editText.focus();
@@ -2179,7 +2203,10 @@ function applyEditDialog() {
   if (!item) return;
   const type = item.type;
   const words = type === 'box'
-    ? editText.value.replace(/\s*\n+\s*/g, ' ').trim()
+    ? editText.value
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t]+$/gm, '')
+      .replace(/^\n+|\n+$/g, '')
     : editText.value;
   const bold = $('#rte-bold').getAttribute('aria-pressed') === 'true';
   const italic = $('#rte-italic').getAttribute('aria-pressed') === 'true';
@@ -2203,6 +2230,7 @@ function applyEditDialog() {
     setItemField(item, 'fontSize', size === 17 ? null : size);
   } else {
     item.label = words;
+    setItemField(item, 'list', type === 'box' ? (rteList.value || null) : null);
     setItemField(item, 'fontSize', size === base ? null : size);
   }
   if (type === 'text' && !words.trim()) {
@@ -2218,6 +2246,7 @@ function beginLabelEdit(el, item) {
   const label = el.querySelector('.box-label');
   const before = item.label || '';
   const snap = snapshot();
+  label.textContent = before; // edit the words, not the list markers
   label.contentEditable = 'true';
   label.focus();
   placeCaretEnd(label);
@@ -2227,7 +2256,11 @@ function beginLabelEdit(el, item) {
     label.contentEditable = 'false';
     // The board can go away while a label is being edited; don't render it back.
     if (!board().items.some((x) => x.id === item.id)) return;
-    const text = label.textContent.trim();
+    const text = label.textContent
+      .replace(/\u00a0/g, ' ')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[ \t]+$/gm, '')
+      .trim();
     item.label = text;
     if (text !== before) pushUndo(snap);
     save();
@@ -2237,9 +2270,13 @@ function beginLabelEdit(el, item) {
   label.addEventListener('keydown', (ev) => {
     ev.stopPropagation();
     if (inlineFormatKeys(ev)) return;
-    if (ev.key === 'Enter' || ev.key === 'Escape') {
+    if (ev.key === 'Enter') {
       ev.preventDefault();
-      if (ev.key === 'Escape') label.textContent = before;
+      if (ev.shiftKey) document.execCommand('insertText', false, '\n');
+      else label.blur();
+    } else if (ev.key === 'Escape') {
+      ev.preventDefault();
+      label.textContent = before;
       label.blur();
     }
   });
@@ -4539,12 +4576,14 @@ function paintItems(ctx, b, items, images) {
       ctx.translate(it.x + 30, it.y - 8);
       ctx.rotate((-1.4 * Math.PI) / 180);
       ctx.font = `13px ${HAND_FONT}`;
-      const textW = ctx.measureText(it.label).width;
+      const labelLines = listLines(it.label, it.list);
+      const textW = Math.max(...labelLines.map((line) => ctx.measureText(line).width));
+      const lineH = 17;
       ctx.fillStyle = 'rgba(255, 232, 150, 0.94)';
-      ctx.fillRect(-7, -12, textW + 14, 22);
+      ctx.fillRect(-7, -12, textW + 14, (labelLines.length - 1) * lineH + 22);
       ctx.fillStyle = '#3a2c05';
       ctx.textBaseline = 'middle';
-      ctx.fillText(it.label, 0, 0);
+      labelLines.forEach((line, i) => ctx.fillText(line, 0, i * lineH));
       ctx.restore();
     }
   }
@@ -4834,7 +4873,7 @@ function boardSvg(only = null) {
       }
       if (it.label) {
         const size = Math.max(9, Number(it.fontSize) || 15);
-        const lines = svgLines(it.label, Math.max(6, Math.floor(it.w / (size * 0.55))));
+        const lines = svgLines(boxLabelText(it), Math.max(6, Math.floor(it.w / (size * 0.55))));
         const lh = size * 1.25;
         const startY = it.container ? 12 + size : it.h / 2 - ((lines.length - 1) * lh) / 2;
         const align = it.align === 'left' ? 'start' : it.align === 'right' ? 'end' : 'middle';

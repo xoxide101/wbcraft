@@ -3,6 +3,22 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.15.0
+
+- **Lists in any box.** The edit dialog has a new **List** menu: bullets,
+  `1. 2. 3.`, `a. b. c.`, `A. B. C.`, `i. ii. iii.`, `I. II. III.` or
+  `01. 02. 03.` (to 99). Markers are added when the label is drawn, so the
+  stored text stays plain, editable and safe to sync.
+- **Multi-line box labels.** **Shift+Enter** starts a new line while typing on
+  the board, or write several lines in the dialog. SVG and PNG exports draw
+  every line with its marker, and the server keeps the `list` field.
+- **Mind Map and Things shape packs.** 16 new stencil objects: central idea,
+  topic, branch, idea, thought, side note, bracket and ring; folder, file, tag,
+  speech bubble, window, frame, cylinder and block arrow (56 shapes in all).
+- **Shape sync fix.** Commands and the server now accept any registered shape
+  key instead of a fixed 15-shape list, so stencil shapes are no longer dropped
+  when a board is synced or edited through `CraftBoard.run`.
+
 ## 0.14.1
 
 - **Shapes no longer pile up when added.** A shape picked from the stencil

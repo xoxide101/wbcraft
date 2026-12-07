@@ -519,6 +519,40 @@ body.dragging .box { will-change: transform; }
 
 body[data-surface="black"] .box .box-label { background: rgba(255, 226, 130, 0.9); }
 
+/* A label with a list reads as text inside the box, one entry per line,
+   rather than as a strip of tape. */
+.box .box-label.listed {
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: none;
+  display: grid;
+  align-content: center;
+  max-width: none;
+  max-height: none;
+  padding: 14px 18px;
+  background: none;
+  box-shadow: none;
+  clip-path: none;
+  white-space: pre-wrap;
+  text-align: left;
+  line-height: 1.4;
+  font-size: 13.5px;
+  color: #3a2c05;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+body[data-surface="black"] .box .box-label.listed { color: #f2e6c8; }
+.box.flow .box-label.listed {
+  padding: 12%;
+  align-content: center;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow: auto;
+  color: #2e2a22;
+}
+
 /* A flowchart shape: the outline is in the shapes layer, so the label sits
    inside the shape instead of on tape above it. */
 .box.flow .box-label {

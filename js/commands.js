@@ -15,12 +15,15 @@ const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const FIELDS = {
   note: ['x', 'y', 'w', 'h', 'text', 'color', 'rot', 'boxId', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align'],
   text: ['x', 'y', 'text', 'size', 'w', 'h', 'ink', 'fontWeight', 'fontStyle', 'underline', 'align'],
-  box: ['x', 'y', 'w', 'h', 'label', 'shape', 'color', 'angle', 'fill', 'stroke', 'strokeWidth', 'fillOpacity', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align', 'container'],
+  box: ['x', 'y', 'w', 'h', 'label', 'shape', 'list', 'color', 'angle', 'fill', 'stroke', 'strokeWidth', 'fillOpacity', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align', 'container'],
   stroke: ['points', 'color', 'width', 'opacity', 'kind', 'line'],
   image: ['x', 'y', 'w', 'h', 'src'],
   arrow: ['from', 'to', 'x1', 'y1', 'x2', 'y2', 'line', 'ends', 'dash', 'width', 'points'],
   trace: ['x', 'y', 'w', 'h', 'of'],
 };
+
+const LIST_IDS = new Set(['bullet', 'decimal', 'lower-alpha', 'upper-alpha', 'lower-roman', 'upper-roman', 'padded']);
+const SHAPE_ID = /^[a-z][A-Za-z0-9]{0,23}$/;
 
 const PALETTE = new Set([
   'yellow', 'pink', 'blue', 'green', 'orange', 'white',
@@ -96,11 +99,8 @@ export function installCommands(host) {
       it.w = Math.max(20, round(it.w, 320));
       it.h = Math.max(20, round(it.h, 240));
       it.label = text(it.label, 'group');
-      if (['process', 'decision', 'terminator', 'data', 'document', 'database', 'hexagon', 'circle', 'cloud', 'manualInput', 'delay', 'display', 'internalStorage', 'offPage', 'subprocess'].includes(it.shape)) {
-        it.shape = it.shape;
-      } else {
-        delete it.shape;
-      }
+      if (typeof it.shape !== 'string' || !SHAPE_ID.test(it.shape)) delete it.shape;
+      if (!LIST_IDS.has(it.list)) delete it.list;
       if (it.color) it.color = text(it.color);
     } else if (type === 'stroke') {
       it.points = it.points
@@ -181,6 +181,10 @@ export function installCommands(host) {
       host.pushUndo();
       if (args.layer !== undefined) host.setLayer(it, args.layer);
       Object.assign(it, pick(args, FIELDS[it.type]));
+      if (it.type === 'box') {
+        if (it.shape !== undefined && (typeof it.shape !== 'string' || !SHAPE_ID.test(it.shape))) delete it.shape;
+        if (it.list !== undefined && !LIST_IDS.has(it.list)) delete it.list;
+      }
       if (it.type === 'arrow') styleArrow(it);
       changed('update');
       return { item: { ...it } };
@@ -560,7 +564,7 @@ export function installCommands(host) {
   };
 
   const board = {
-    version: '0.14.1',
+    version: '0.15.0',
     commands: Object.keys(commands).sort(),
     run(name, args = {}) {
       const fn = commands[name];

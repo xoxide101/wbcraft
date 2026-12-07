@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.14.1.
+changes; the current one is 0.15.0.
 
-Pin a version instead: [0.14.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.14.1.zip),
+Pin a version instead: [0.15.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.15.0.zip),
+[0.14.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.14.1.zip),
 [0.14.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.14.0.zip),
 [0.13.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.13.0.zip),
 [0.12.4](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.12.4.zip),
@@ -140,7 +141,7 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
     index.html   app shell, header Studio selector, and layers
     app.css      Fabric surfaces, Studio dock, edge sliders, tactile materials
     js/app.js    main application shell and canvas renderer
-    js/core/     modular core engine (index, history, storage, geometry, shapes, arrange, studio-dock, protools)
+    js/core/     modular core engine (index, history, storage, geometry, shapes, lists, arrange, studio-dock, protools)
     js/sync.js   optional live sync with server.js
     js/commands.js  window.CraftBoard — the board as commands (0.14.0)
     test/core-bench.mjs  core unit tests & 500-shape performance benchmark
@@ -175,10 +176,17 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   [docs/FORMAT.md](docs/FORMAT.md#visio-import-vsdx) for the exact coverage.
 - **Shapes** in the toolbar opens a visual stencil — Process, Decision,
   Start / end, Data, Document, Store, Prepare, Circle, Cloud, Manual input,
-  Delay, Display, Internal storage, Off-page link and Subprocess. Each tile is
+  Delay, Display, Internal storage, Off-page link and Subprocess, plus Network,
+  UML, **Mind Map** (central idea, topic, branch, idea, thought, side note,
+  bracket, ring) and **Things** (folder, file, tag, speech bubble, window,
+  frame, cylinder, arrow) packs — 56 shapes in all. Each tile is
   a real outline preview; click one or drag it onto the board, search the list,
   and ★ favourites to keep them at the top. They are boxes underneath, so they
   move, resize, restack, take a label (double-click) and link with arrows.
+- **Lists in boxes.** Right-click a box → *Edit in dialog…* and pick a **List**
+  style: bullets, `1. 2. 3.`, `a. b. c.`, `A. B. C.`, `i. ii. iii.`,
+  `I. II. III.` or `01. 02. 03.`. **Shift+Enter** starts a new line in a label.
+  The text stays plain, and SVG/PNG exports include the markers.
 - **Export board as SVG** from `⋯` → *Export board as SVG…* (or
   `CraftBoard.run('svg')`). It uses the same flowchart geometry the board draws,
   including rotated shapes and routed links, so the file opens cleanly in

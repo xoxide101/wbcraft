@@ -7,6 +7,7 @@ import {
 } from '../js/core/geometry.js';
 import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath } from '../js/core/shapes.js';
 import { alignItems, distributeItems, matchSize } from '../js/core/arrange.js';
+import { LIST_STYLES, listMarker, listLines, romanNumeral, alphaNumeral } from '../js/core/lists.js';
 
 // Build a realistic 500-shape + 600-connector Visio-scale diagram
 function makeLargeBoard(nShapes = 500, nLinks = 600) {
@@ -195,7 +196,27 @@ function makeLargeBoard(nShapes = 500, nLinks = 600) {
   assert.equal(matchSize([s1, s2, s3], 'both'), true);
   assert.equal(s2.w, 100);
   assert.equal(s2.h, 50);
-  console.log('ok   Visio Shape Packs (31 shapes) & Arrange (Align, Distribute, Match Size)');
+  console.log(`ok   Visio Shape Packs (${Object.keys(ALL_SHAPES).length} shapes: flowchart, network, UML, mind map, things) & Arrange (Align, Distribute, Match Size)`);
+}
+
+// 2d. List markers for box text
+{
+  assert.equal(LIST_STYLES.length, 8, 'seven list styles plus none');
+  assert.equal(listMarker('bullet', 0), '\u2022 ');
+  assert.equal(listMarker('decimal', 2), '3. ');
+  assert.equal(listMarker('padded', 0), '01. ');
+  assert.equal(listMarker('lower-alpha', 0), 'a. ');
+  assert.equal(listMarker('lower-alpha', 26), 'aa. ');
+  assert.equal(listMarker('upper-alpha', 27), 'AB. ');
+  assert.equal(listMarker('lower-roman', 3), 'iv. ');
+  assert.equal(listMarker('upper-roman', 8), 'IX. ');
+  assert.equal(romanNumeral(1994), 'mcmxciv');
+  assert.equal(alphaNumeral(52), 'az');
+  assert.equal(listMarker('', 0), '', 'no style means no marker');
+  assert.deepEqual(listLines('one\ntwo', 'decimal'), ['1. one', '2. two']);
+  assert.deepEqual(listLines('one\r\ntwo', ''), ['one', 'two']);
+  assert.deepEqual(listLines('', 'bullet'), ['\u2022 ']);
+  console.log('ok   Box lists (bullets, decimal, a\u2013z, Roman, 01\u201399)');
 }
 
 // 3. Real Performance Benchmarks (500 shapes + 600 connectors)

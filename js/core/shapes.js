@@ -66,6 +66,34 @@ export const SHAPE_PACKS = [
       ['door', 'Door Arc'],
     ],
   },
+  {
+    id: 'mindmap',
+    name: 'Mind Map',
+    shapes: [
+      ['mindCentral', 'Central idea'],
+      ['mindTopic', 'Topic'],
+      ['mindBranch', 'Branch'],
+      ['mindIdea', 'Idea'],
+      ['mindThought', 'Thought'],
+      ['mindNote', 'Side note'],
+      ['mindBracket', 'Bracket'],
+      ['mindRing', 'Ring'],
+    ],
+  },
+  {
+    id: 'things',
+    name: 'Things',
+    shapes: [
+      ['folder', 'Folder'],
+      ['fileCard', 'File'],
+      ['tag', 'Tag'],
+      ['speech', 'Speech bubble'],
+      ['window', 'Window'],
+      ['frame', 'Frame'],
+      ['cylinder', 'Cylinder'],
+      ['blockArrow', 'Arrow'],
+    ],
+  },
 ];
 
 export const ALL_SHAPES = Object.fromEntries(
@@ -194,6 +222,54 @@ export function visioFlowPath(shape, w, h) {
       return `M 0 0 H ${w} V ${h} H 0 Z M 4 4 H ${w - 4} V ${h - 4} H 4 Z`;
     case 'door':
       return `M 0 ${h} V 0 A ${w} ${h} 0 0 1 ${w} ${h} H 0 Z`;
+
+    // Mind map objects
+    case 'mindCentral': {
+      const rr = h / 2;
+      return `M ${rr} 0 H ${w - rr} A ${rr} ${rr} 0 0 1 ${w - rr} ${h} H ${rr} A ${rr} ${rr} 0 0 1 ${rr} 0 Z`;
+    }
+    case 'mindTopic': {
+      const rr = Math.min(h * 0.3, 22);
+      return `M ${rr} 0 H ${w - rr} Q ${w} 0 ${w} ${rr} V ${h - rr} Q ${w} ${h} ${w - rr} ${h} H ${rr} Q 0 ${h} 0 ${h - rr} V ${rr} Q 0 0 ${rr} 0 Z`;
+    }
+    case 'mindBranch': {
+      const rr = Math.min(h * 0.2, 12);
+      return `M ${rr} 0 H ${w - rr} Q ${w} 0 ${w} ${rr} V ${h - rr} Q ${w} ${h} ${w - rr} ${h} H ${rr} Q 0 ${h} 0 ${h - rr} V ${rr} Q 0 0 ${rr} 0 Z`;
+    }
+    case 'mindIdea':
+      return `M 0 ${h / 2} A ${w / 2} ${h / 2} 0 1 1 ${w} ${h / 2} A ${w / 2} ${h / 2} 0 1 1 0 ${h / 2} Z`;
+    case 'mindThought':
+      return `M ${w * 0.24} ${h * 0.86} C ${w * 0.02} ${h * 0.8} ${w * 0.02} ${h * 0.48} ${w * 0.2} ${h * 0.44} C ${w * 0.18} ${h * 0.18} ${w * 0.44} ${h * 0.02} ${w * 0.58} ${h * 0.16} C ${w * 0.7} ${h * 0.02} ${w * 0.94} ${h * 0.12} ${w * 0.92} ${h * 0.34} C ${w * 1.06} ${h * 0.5} ${w * 0.98} ${h * 0.82} ${w * 0.78} ${h * 0.86} Z`;
+    case 'mindNote': {
+      const f = Math.min(w, h) * 0.2;
+      return `M 0 0 H ${w - f} L ${w} ${f} V ${h} H 0 Z M ${w - f} 0 V ${f} H ${w}`;
+    }
+    case 'mindBracket':
+      return `M ${w} 0 H ${w * 0.34} Q 0 0 0 ${h * 0.5} Q 0 ${h} ${w * 0.34} ${h} H ${w} Z`;
+    case 'mindRing':
+      return `M 0 ${h / 2} A ${w / 2} ${h / 2} 0 1 1 ${w} ${h / 2} A ${w / 2} ${h / 2} 0 1 1 0 ${h / 2} Z`
+        + ` M ${w * 0.24} ${h / 2} A ${w * 0.26} ${h * 0.26} 0 1 0 ${w * 0.76} ${h / 2} A ${w * 0.26} ${h * 0.26} 0 1 0 ${w * 0.24} ${h / 2} Z`;
+
+    // Things
+    case 'folder':
+      return `M 0 ${h * 0.16} H ${w * 0.4} L ${w * 0.48} ${h * 0.28} H ${w} V ${h} H 0 Z M 0 ${h * 0.28} H ${w * 0.48}`;
+    case 'fileCard': {
+      const f = Math.min(w, h) * 0.26;
+      return `M 0 0 H ${w - f} L ${w} ${f} V ${h} H 0 Z M ${w - f} 0 V ${f} H ${w}`;
+    }
+    case 'tag':
+      return `M 0 0 H ${w * 0.62} L ${w} ${h / 2} L ${w * 0.62} ${h} H 0 Z`
+        + ` M ${w * 0.16} ${h / 2} m -3.5 0 a 3.5 3.5 0 1 0 7 0 a 3.5 3.5 0 1 0 -7 0`;
+    case 'speech':
+      return `M 6 0 H ${w - 6} Q ${w} 0 ${w} 6 V ${h * 0.66} Q ${w} ${h * 0.72} ${w - 6} ${h * 0.72} H ${w * 0.62} L ${w * 0.44} ${h} V ${h * 0.72} H 6 Q 0 ${h * 0.72} 0 ${h * 0.66} V 6 Q 0 0 6 0 Z`;
+    case 'window':
+      return `M 0 0 H ${w} V ${h} H 0 Z M 0 ${h * 0.2} H ${w} M ${w * 0.3} 0 V ${h * 0.2}`;
+    case 'frame':
+      return `M 0 0 H ${w} V ${h} H 0 Z M ${w * 0.1} ${h * 0.1} V ${h * 0.9} H ${w * 0.9} V ${h * 0.1} Z`;
+    case 'cylinder':
+      return `M 0 ${h * 0.12} A ${w / 2} ${h * 0.12} 0 0 1 ${w} ${h * 0.12} V ${h * 0.88} A ${w / 2} ${h * 0.12} 0 0 1 0 ${h * 0.88} Z`;
+    case 'blockArrow':
+      return `M 0 ${h * 0.28} H ${w * 0.62} V 0 L ${w} ${h * 0.5} L ${w * 0.62} ${h} V ${h * 0.72} H 0 Z`;
     default:
       return '';
   }
