@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.19.1.
+changes; the current one is 0.20.0.
 
-Pin a version instead: [0.19.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.19.1.zip),
+Pin a version instead: [0.20.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.20.0.zip),
+[0.19.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.19.1.zip),
 [0.19.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.19.0.zip),
 [0.18.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.18.0.zip),
 [0.17.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.17.0.zip),
@@ -184,8 +185,8 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   Start / end, Data, Document, Store, Prepare, Circle, Cloud, Manual input,
   Delay, Display, Internal storage, Off-page link and Subprocess, plus Network,
   UML, **Mind Map** (central idea, topic, branch, idea, thought, side note,
-  bracket, ring) and **Things** (folder, file, tag, speech bubble, window,
-  frame, cylinder, arrow) packs — 56 shapes in all. Each tile is
+  bracket, ring) and **Things** (folder, file, tag, speech bubble, thought
+  bubble, window, frame, cylinder, arrow) packs — 63 shapes in all. Each tile is
   a real outline preview; click one or drag it onto the board, search the list,
   and ★ favourites to keep them at the top. They are boxes underneath, so they
   move, resize, restack, take a label (double-click) and link with arrows.
@@ -204,6 +205,20 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   by the outline, and fits as **Fill (crop)**, **Stretch**, **Whole image**,
   **Tile** or **Centre at size**. Right-click again to change the fit or remove
   it; SVG and PNG exports carry the picture.
+- **Thought bubbles.** **Thought bubble** and **Thought bubble ↴** under Things
+  draw a scalloped cloud with three bubbles trailing from its lower corner;
+  the words stay inside the cloud. They are ordinary shapes, so they move,
+  resize, restack and link like anything else, and rotating or picking the
+  mirrored one aims the tail at whatever is doing the thinking.
+- **Links with no line, and symbols on links.** A link's pattern now includes
+  **No line**, which keeps the connection — it still selects, moves with its two
+  ends and exports — but draws nothing except its label at the middle point. So
+  two parts can be joined by a **✓**, a **⚡**, a **?** or a word and nothing else.
+  Every link label takes a size (S 11px to XL 36px, or `labelSize` in the data),
+  and the white pill around it grows with the type. Pick a symbol and size from
+  **Links ▾** or the Lines tab of the Studio panel, or double-click a link to
+  type any label. Clicking a link's line, its invisible hit strip or its pill
+  selects it, and right-clicking any of them opens the link's own menu.
 - **Post-it flags.** A new shape pack with **Flag →**, **Flag ←**, **Flag ↔**,
   **Ribbon flag** and **Soft flag**. They are ordinary shapes, so connectors
   with arrow ends attach to either side — use them as thought flags beside a

@@ -72,9 +72,21 @@ An arrow carries its look on the item, so old boards keep the default:
 
 - `line`: `curve` (the hand-drawn bow) or `straight`.
 - `ends`: `one` (head at the target), `both`, `none`, or `dot` (a filled dot at the target).
-- `dash`: `solid`, `dashed`, `dotted`.
+- `dash`: `solid`, `dashed`, `dotted`, or `none` — no line is drawn, but the
+  connection still exists, still selects and still carries its label. Use it for
+  two things joined only by a symbol or a word at the middle.
 - `width`: 1–12; `color` is any CSS colour.
-- Select a link and use **Line ▾** in the toolbar, or `update` with these fields.
+- `label` is the text or symbol at the middle of the link, and `labelSize` its
+  type size (6–72, default 11). Any character works, so `"✓"`, `"⚡"`, `"?"` or
+  `"yes"` are all ordinary labels:
+
+```json
+{ "type": "arrow", "from": "n1", "to": "n2", "dash": "none", "label": "✓", "labelSize": 24 }
+```
+
+- Select a link and use **Links ▾** in the toolbar, or `update` with these fields.
+  Clicking the line, an invisible link's hit strip or its label pill selects it;
+  double-clicking any of them edits the label.
 
 ## Packets: sharing items between boards and apps
 

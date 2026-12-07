@@ -99,6 +99,8 @@ export const SHAPE_PACKS = [
       ['fileCard', 'File'],
       ['tag', 'Tag'],
       ['speech', 'Speech bubble'],
+      ['thoughtBubble', 'Thought bubble'],
+      ['thoughtBubbleRight', 'Thought bubble ↴'],
       ['window', 'Window'],
       ['frame', 'Frame'],
       ['cylinder', 'Cylinder'],
@@ -153,6 +155,9 @@ export function shapeLabelInsets(shape, w, h) {
     case 'fileCard': return pad(0.1, 0.12, 0.1, 0.12);
     case 'tag': return pad(0.12, 0.24, 0.12, 0.18);
     case 'speech': return pad(0.12, 0.12, 0.32, 0.12);
+    // The bubbles trail below the cloud, so words sit in the cloud itself.
+    case 'thoughtBubble':
+    case 'thoughtBubbleRight': return pad(0.14, 0.1, 0.44, 0.1);
     case 'window': return pad(0.26, 0.1, 0.1, 0.1);
     case 'frame': return pad(0.16, 0.16, 0.16, 0.16);
     case 'triangle': return pad(0.48, 0.32, 0.1, 0.32);
@@ -169,6 +174,47 @@ export function shapeLabelInsets(shape, w, h) {
     case 'flagThought': return pad(0.14, 0.26, 0.14, 0.1);
     default: return pad(0.12, 0.1, 0.12, 0.1);
   }
+}
+
+// A scalloped cloud, traced as arcs around an ellipse and kept inside the box,
+// so a thought bubble's outline and its words share the same bounds.
+function bumpyCloud(cx, cy, rx, ry, bumps = 8, start = -Math.PI / 2) {
+  const n = (v) => Math.round(v * 10) / 10;
+  const pts = [];
+  for (let i = 0; i < bumps; i += 1) {
+    const a = start + (i / bumps) * Math.PI * 2;
+    pts.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]);
+  }
+  let d = `M ${n(pts[0][0])} ${n(pts[0][1])}`;
+  for (let i = 1; i <= bumps; i += 1) {
+    const a = pts[i % bumps];
+    const b = pts[i - 1];
+    const chord = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const r = n(chord * 0.62) || 1;
+    d += ` A ${r} ${r} 0 0 1 ${n(a[0])} ${n(a[1])}`;
+  }
+  return `${d} Z`;
+}
+
+function dotCircle(cx, cy, r) {
+  const n = (v) => Math.round(v * 10) / 10;
+  return `M ${n(cx - r)} ${n(cy)} a ${n(r)} ${n(r)} 0 1 0 ${n(r * 2)} 0 a ${n(r)} ${n(r)} 0 1 0 ${n(-r * 2)} 0 Z`;
+}
+
+// The cloud with three bubbles trailing from its lower corner: a thought bubble
+// is a cloud plus that tail, and the mirror image aims the tail the other way.
+function thoughtBubblePath(w, h, right = false) {
+  const bodyH = h * 0.66;
+  const bodyW = w * 0.9;
+  const bodyX = right ? w * 0.1 : 0;
+  const body = bumpyCloud(bodyX + bodyW / 2, bodyH * 0.52, bodyW * 0.46, bodyH * 0.4);
+  const dir = right ? 1 : -1;
+  const tail = [
+    [bodyW * 0.34, bodyH + h * 0.1, h * 0.075],
+    [bodyW * 0.24, bodyH + h * 0.2, h * 0.052],
+    [bodyW * 0.14, bodyH + h * 0.29, h * 0.032],
+  ].map(([dx, y, r]) => dotCircle(bodyX + (dir < 0 ? dx : bodyW - dx), y, r));
+  return `${body} ${tail.join(' ')}`;
 }
 
 export function visioFlowPath(shape, w, h) {
@@ -333,6 +379,10 @@ export function visioFlowPath(shape, w, h) {
         + ` M ${w * 0.16} ${h / 2} m -3.5 0 a 3.5 3.5 0 1 0 7 0 a 3.5 3.5 0 1 0 -7 0`;
     case 'speech':
       return `M 6 0 H ${w - 6} Q ${w} 0 ${w} 6 V ${h * 0.66} Q ${w} ${h * 0.72} ${w - 6} ${h * 0.72} H ${w * 0.62} L ${w * 0.44} ${h} V ${h * 0.72} H 6 Q 0 ${h * 0.72} 0 ${h * 0.66} V 6 Q 0 0 6 0 Z`;
+    case 'thoughtBubble':
+      return thoughtBubblePath(w, h, false);
+    case 'thoughtBubbleRight':
+      return thoughtBubblePath(w, h, true);
     case 'window':
       return `M 0 0 H ${w} V ${h} H 0 Z M 0 ${h * 0.2} H ${w} M ${w * 0.3} 0 V ${h * 0.2}`;
     case 'frame':

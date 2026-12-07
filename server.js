@@ -238,8 +238,14 @@ function normItem(raw, layerOverride) {
       if (raw.color) it.color = String(raw.color).slice(0, 40);
       it.line = ['straight', 'curve', 'routed', 'orthogonal'].includes(raw.line) ? raw.line : 'curve';
       it.ends = ['none', 'one', 'both', 'dot'].includes(raw.ends) ? raw.ends : 'one';
-      it.dash = ['solid', 'dashed', 'dotted'].includes(raw.dash) ? raw.dash : 'solid';
+      // "none" is a connector with no visible line: only its label is drawn.
+      it.dash = ['solid', 'dashed', 'dotted', 'none'].includes(raw.dash) ? raw.dash : 'solid';
       it.width = clampNum(raw.width, 1, 12, 2.4);
+      if (raw.label !== undefined) {
+        const label = str(raw.label, '').trim().slice(0, 80);
+        if (label) it.label = label;
+      }
+      if (raw.labelSize !== undefined) it.labelSize = clampNum(raw.labelSize, 6, 72, 11);
       if (Array.isArray(raw.points)) {
         it.points = raw.points
           .filter((p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)))

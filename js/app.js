@@ -577,14 +577,23 @@ function arrowStyle(it) {
   return {
     line: ['straight', 'routed', 'orthogonal'].includes(it.line) ? it.line : 'curve',
     ends: ['none', 'one', 'both', 'dot'].includes(it.ends) ? it.ends : 'one',
-    dash: ['solid', 'dashed', 'dotted'].includes(it.dash) ? it.dash : 'solid',
+    // "none" is a real style: the connection exists (it still selects, takes a
+    // label and moves with its items) but nothing is drawn for the line itself.
+    dash: ['solid', 'dashed', 'dotted', 'none'].includes(it.dash) ? it.dash : 'solid',
     width: Math.max(1, Math.min(12, Number(it.width) || 2.4)),
     color: it.color || '#8a5a2b',
+    labelSize: Math.max(6, Math.min(72, Number(it.labelSize) || 11)),
   };
 }
 
 function arrowDashArray(dash) {
   return dash === 'dashed' ? '11 7' : dash === 'dotted' ? '2 6' : '';
+}
+
+// A connector without strokes, heads or dot: only its label (a symbol, a word)
+// shows where the two things meet.
+function arrowHidden(style) {
+  return style.dash === 'none';
 }
 
 function arrowShape(it, ends) {
@@ -645,15 +654,17 @@ function arrowShape(it, ends) {
     const h2 = [to.x - head * Math.cos(angle + 0.5), to.y - head * Math.sin(angle + 0.5)];
     return `M${round1(h1[0])} ${round1(h1[1])} L${round1(to.x)} ${round1(to.y)} L${round1(h2[0])} ${round1(h2[1])}`;
   };
+  const hidden = arrowHidden(style);
   let heads = '';
-  if (style.ends === 'one' || style.ends === 'both') heads = headAt(control, ends.p2);
-  if (style.ends === 'both') heads += ` ${headAt(control, ends.p1)}`;
+  if (!hidden && (style.ends === 'one' || style.ends === 'both')) heads = headAt(control, ends.p2);
+  if (!hidden && style.ends === 'both') heads += ` ${headAt(control, ends.p1)}`;
   return {
     ...style,
+    hidden,
     curve,
     heads,
     mid,
-    dot: style.ends === 'dot'
+    dot: !hidden && style.ends === 'dot'
       ? { x: ends.p2.x, y: ends.p2.y, r: Math.max(2.5, head * 0.32) }
       : null,
     dashArray: arrowDashArray(style.dash),
@@ -1600,10 +1611,27 @@ function redrawBoxShape(it) {
     if (!g.parentNode) sheetWorld(layerOf(it)).shapes.appendChild(g);
 }
 
+function selectedLinks() {
+  return [...selection].map(itemById).filter((it) => it && it.type === 'arrow');
+}
+
+// Links are SVG and have no DOM item of their own, so a click on the line, the
+// label pill or an invisible connection's hit line selects the arrow here.
+function selectLink(id) {
+  const it = itemById(id);
+  if (!it || it.type !== 'arrow') return;
+  selection = new Set([id]);
+  applySelection();
+  updateStatus();
+  setStatus(it.label
+    ? `Link “${it.label}” selected — Links ▾ styles it, double-click for a new label.`
+    : 'Link selected — Links ▾ styles it; double-click it for a label or symbol.');
+}
+
 function editLinkLabel(id) {
   const it = itemById(id);
   if (!it || it.type !== 'arrow') return;
-  const next = window.prompt('Connector label (e.g. Yes, No, HTTPS):', it.label || '');
+  const next = window.prompt('Link label — a word, a size or a symbol (e.g. Yes, 3×, ✦, ⚡, ⛔):', it.label || '');
   if (next === null) return;
   const trimmed = next.trim();
   if (trimmed === (it.label || '')) return;
@@ -1614,6 +1642,28 @@ function editLinkLabel(id) {
   render();
 }
 
+// Symbols are just labels: a check mark on an invisible connection means "yes"
+// without drawing a line for it.
+function setLinkLabel(text) {
+  const links = selectedLinks();
+  if (!links.length) return setStatus('Select a link first.');
+  pushUndo();
+  const value = String(text || '').trim();
+  for (const it of links) {
+    if (value) it.label = value;
+    else delete it.label;
+  }
+  save();
+  render();
+  const n = links.length;
+  setStatus(value
+    ? `Label “${value}” on ${n} link${n === 1 ? '' : 's'}.`
+    : `Cleared the label on ${n} link${n === 1 ? '' : 's'}.`);
+}
+
+// A size that fits the words and the symbol stays legible: the pill grows with
+// the type instead of clipping it, and pills that would land on top of a label
+// already placed this render are nudged clear.
 function updateLinkLabelEl(parts, it, look, placed = null) {
   if (!parts.labelG) return;
   const text = (it.label || '').trim();
@@ -1621,8 +1671,20 @@ function updateLinkLabelEl(parts, it, look, placed = null) {
     parts.labelG.style.display = 'none';
     return;
   }
-  const w = Math.max(28, text.length * 7.2 + 14);
-  const h = 20;
+  const size = Math.max(6, Math.min(72, Number(it.labelSize) || 11));
+  parts.labelG.style.display = '';
+  parts.labelTxt.setAttribute('font-size', String(size));
+  parts.labelTxt.setAttribute('font-weight', size >= 20 ? '700' : '600');
+  if (parts.labelTxt.textContent !== text) parts.labelTxt.textContent = text;
+  let w = Math.max(size * 1.6, text.length * size * 0.62 + size * 0.9);
+  let h = Math.max(20, size + 9);
+  try {
+    const box = parts.labelTxt.getBBox();
+    if (box && box.width > 0) {
+      w = Math.max(size * 1.6, box.width + size * 0.9);
+      h = Math.max(20, box.height + size * 0.55);
+    }
+  } catch { /* not laid out yet — the estimate holds until the next render */ }
   let lx = look.mid.x;
   let ly = look.mid.y;
   if (Array.isArray(placed)) {
@@ -1639,14 +1701,14 @@ function updateLinkLabelEl(parts, it, look, placed = null) {
     }
     placed.push({ x: lx, y: ly, w, h });
   }
-  parts.labelG.style.display = '';
   parts.labelG.setAttribute('transform', `translate(${round1(lx)} ${round1(ly)})`);
   parts.labelBg.setAttribute('x', round1(-w / 2));
   parts.labelBg.setAttribute('y', round1(-h / 2));
   parts.labelBg.setAttribute('width', round1(w));
-  parts.labelBg.setAttribute('height', h);
+  parts.labelBg.setAttribute('height', round1(h));
+  parts.labelBg.setAttribute('rx', round1(Math.min(9, h / 2)));
   parts.labelBg.setAttribute('stroke', look.color);
-  parts.labelTxt.textContent = text;
+  parts.labelBg.setAttribute('stroke-opacity', look.hidden ? '0' : '1');
 }
 
 // Links are two paths per arrow + interactive hit target & optional label pill,
@@ -1681,6 +1743,12 @@ function drawLinks(b) {
       hit.setAttribute('stroke-width', '14');
       hit.style.pointerEvents = 'stroke';
       hit.style.cursor = 'pointer';
+      hit.dataset.link = it.id;
+      hit.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        ev.stopPropagation();
+        selectLink(it.id);
+      });
       hit.addEventListener('dblclick', (ev) => {
         ev.stopPropagation();
         editLinkLabel(it.id);
@@ -1690,6 +1758,12 @@ function drawLinks(b) {
       labelG.setAttribute('class', 'link-label-g');
       labelG.style.pointerEvents = 'all';
       labelG.style.cursor = 'pointer';
+      labelG.dataset.link = it.id;
+      labelG.addEventListener('pointerdown', (ev) => {
+        if (ev.button !== 0) return;
+        ev.stopPropagation();
+        selectLink(it.id);
+      });
       const labelBg = document.createElementNS(SVG_NS, 'rect');
       labelBg.setAttribute('rx', '6');
       labelBg.setAttribute('fill', '#ffffff');
@@ -1711,12 +1785,14 @@ function drawLinks(b) {
       linkEls.set(it.id, parts);
     }
     const look = arrowShape(it, ends);
-    parts.curve.setAttribute('stroke', look.color);
+    // A hidden connection is drawn with no stroke at all: the hit path stays so
+    // it still selects, and the label is what shows.
+    parts.curve.setAttribute('stroke', look.hidden ? 'none' : look.color);
     parts.curve.setAttribute('stroke-width', look.width);
     parts.curve.setAttribute('stroke-dasharray', look.dashArray);
     parts.curve.setAttribute('d', look.curve);
     parts.hit.setAttribute('d', look.curve);
-    parts.head.setAttribute('stroke', look.color);
+    parts.head.setAttribute('stroke', look.hidden ? 'none' : look.color);
     parts.head.setAttribute('stroke-width', look.width);
     parts.head.setAttribute('d', look.heads || '');
     if (look.dot) {
@@ -1755,8 +1831,10 @@ function refreshLinkPositions(movedIds = null) {
     parts.curve.setAttribute('d', look.curve);
     parts.curve.setAttribute('stroke-dasharray', look.dashArray);
     parts.curve.setAttribute('stroke-width', look.width);
+    parts.curve.setAttribute('stroke', look.hidden ? 'none' : look.color);
     if (parts.hit) parts.hit.setAttribute('d', look.curve);
     parts.head.setAttribute('d', look.heads || '');
+    parts.head.setAttribute('stroke', look.hidden ? 'none' : look.color);
     if (look.dot) {
       parts.dot.setAttribute('cx', look.dot.x);
       parts.dot.setAttribute('cy', look.dot.y);
@@ -4815,6 +4893,20 @@ function menuGroupsAt(p, itemEl) {
     quickItems.push({ ico: '🗑', short: 'Del', label: 'Delete', danger: true, action: deleteSelection });
     groups.push({ kind: 'quick', items: quickItems });
 
+    // A selected connection gets its own actions, whether it draws a line or is
+    // only a symbol between the two things it joins.
+    const linkSel = sel.filter((it) => it.type === 'arrow');
+    if (linkSel.length) {
+      groups.push([
+        { label: 'Edit link label or symbol…', hint: 'Dbl-click', action: () => editLinkLabel(linkSel[0].id) },
+        { label: 'Clear link label', action: () => setLinkLabel('') },
+      ], [
+        { label: 'No line — symbol only', action: () => styleLinks({ dash: 'none' }) },
+        { label: 'Solid line', action: () => styleLinks({ dash: 'solid' }) },
+        { label: 'Large label (24px)', action: () => styleLinks({ labelSize: 24 }) },
+      ]);
+    }
+
     const hasBoxOrNote = sel.some((it) => it.type === 'box' || it.type === 'note');
     if (hasBoxOrNote) {
       const setFillAll = (val, name) => {
@@ -5690,12 +5782,18 @@ function boardSvg(only = null, options = {}) {
       const ends = arrowEnds(it);
       if (!ends) continue;
       const look = arrowShape(it, ends);
-      out.push(`<path d="${look.curve}" fill="none" stroke="${look.color}" stroke-width="${look.width}" stroke-linecap="round" stroke-linejoin="round"${look.dashArray ? ` stroke-dasharray="${look.dashArray}"` : ''}/>`);
-      if (look.heads) out.push(`<path d="${look.heads}" fill="none" stroke="${look.color}" stroke-width="${look.width}" stroke-linecap="round" stroke-linejoin="round"/>`);
-      if (look.dot) out.push(`<circle cx="${look.dot.x}" cy="${look.dot.y}" r="${look.dot.r}" fill="${look.color}"/>`);
+      if (!look.hidden) {
+        out.push(`<path d="${look.curve}" fill="none" stroke="${look.color}" stroke-width="${look.width}" stroke-linecap="round" stroke-linejoin="round"${look.dashArray ? ` stroke-dasharray="${look.dashArray}"` : ''}/>`);
+        if (look.heads) out.push(`<path d="${look.heads}" fill="none" stroke="${look.color}" stroke-width="${look.width}" stroke-linecap="round" stroke-linejoin="round"/>`);
+        if (look.dot) out.push(`<circle cx="${look.dot.x}" cy="${look.dot.y}" r="${look.dot.r}" fill="${look.color}"/>`);
+      }
       if (it.label && look.mid) {
-        const lw = Math.max(28, it.label.length * 7.2 + 14);
-        out.push(`<g transform="translate(${round1(look.mid.x)} ${round1(look.mid.y)})"><rect x="${round1(-lw / 2)}" y="-10" width="${round1(lw)}" height="20" rx="6" fill="#ffffff" stroke="${look.color}" stroke-width="1.2"/><text text-anchor="middle" dominant-baseline="central" font-family="Segoe UI, system-ui, sans-serif" font-size="11" font-weight="600" fill="#201f1e">${svgEscape(it.label)}</text></g>`);
+        const size = Math.max(6, Math.min(72, Number(it.labelSize) || 11));
+        const lw = Math.max(size * 1.6, it.label.length * size * 0.62 + size * 0.9);
+        const lh = Math.max(20, size + 9);
+        const lr = round1(Math.min(9, lh / 2));
+        const border = look.hidden ? '' : ` stroke="${look.color}" stroke-width="1.2"`;
+        out.push(`<g transform="translate(${round1(look.mid.x)} ${round1(look.mid.y)})"><rect x="${round1(-lw / 2)}" y="${round1(-lh / 2)}" width="${round1(lw)}" height="${round1(lh)}" rx="${lr}" fill="#ffffff"${border}/><text text-anchor="middle" dominant-baseline="central" font-family="Segoe UI, system-ui, sans-serif" font-size="${size}" font-weight="600" fill="#201f1e">${svgEscape(it.label)}</text></g>`);
       }
     }
   }
@@ -6042,8 +6140,10 @@ function shapeDropSpot(w, h) {
 
 function addFlow(shape, at = null) {
   if (!FLOW_SHAPES[shape]) throw new Error('no such shape');
-  const w = 180;
-  const h = 90;
+  // A thought bubble needs room for its cloud and the bubbles below it.
+  const roomy = shape === 'thoughtBubble' || shape === 'thoughtBubbleRight';
+  const w = roomy ? 230 : 180;
+  const h = roomy ? 160 : 90;
   const spot = at ? { x: at.x - w / 2, y: at.y - h / 2 } : shapeDropSpot(w, h);
   pushUndo();
   const item = {
@@ -6365,8 +6465,13 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+// Symbols people actually put on a connector. They are ordinary labels, so
+// they sit at the middle point and survive export like any other text.
+const LINK_SYMBOLS = ['✓', '✗', '?', '!', '⚡', '★', '⚙', '🔒', '✉', '☎', '⏱', '⇄', '∞', '→'];
+
 $('#line-btn').addEventListener('click', (e) => {
   const r = e.currentTarget.getBoundingClientRect();
+  const first = selectedLinks()[0];
   openMenu(r.left, r.bottom + 6, [
     ['Arrow end', 'Both ends', 'No ends', 'Dot'].map((label) => ({
       label,
@@ -6375,12 +6480,31 @@ $('#line-btn').addEventListener('click', (e) => {
     [['Curved', 'curve'], ['Straight', 'straight']].map(([label, line]) => ({
       label, action: () => styleLinks({ line }),
     })),
-    [['Solid', 'solid'], ['Dashed', 'dashed'], ['Dotted', 'dotted']].map(([label, dash]) => ({
+    [['Solid', 'solid'], ['Dashed', 'dashed'], ['Dotted', 'dotted'], ['No line — symbol only', 'none']].map(([label, dash]) => ({
       label, action: () => styleLinks({ dash }),
     })),
     [['Thin', 1.4], ['Regular', 2.4], ['Bold', 4.5]].map(([label, width]) => ({
       label, action: () => styleLinks({ width }),
     })),
+    {
+      kind: 'quick',
+      items: [
+        { ico: '🏷', short: 'Label', label: 'Add or edit this link’s label', action: () => (first ? editLinkLabel(first.id) : setStatus('Select a link first.')) },
+        { ico: '⌫', short: 'Clear', label: 'Clear the label', action: () => setLinkLabel('') },
+      ],
+    },
+    {
+      kind: 'quick',
+      items: [['S', 11], ['M', 16], ['L', 24], ['XL', 36]].map(([short, labelSize]) => ({
+        short, label: `Label size ${labelSize}px`, action: () => styleLinks({ labelSize }),
+      })),
+    },
+    {
+      kind: 'quick',
+      items: LINK_SYMBOLS.map((sym) => ({
+        short: sym, label: `Label the link ${sym}`, action: () => setLinkLabel(sym),
+      })),
+    },
   ], 'Links');
 });
 
@@ -6740,9 +6864,13 @@ stage.addEventListener('contextmenu', (e) => {
   }
   if (e.target.closest('dialog, #fc-stencil-dock')) return;
   const itemEl = e.target.closest('.note, .box, .loose');
-  const ink = !itemEl ? strokeAtPoint(toWorld(e)) : null;
+  const linkEl = e.target.closest('[data-link]');
+  const ink = !itemEl && !linkEl ? strokeAtPoint(toWorld(e)) : null;
   if (itemEl && !selection.has(itemEl.dataset.id)) {
     selection = new Set([itemEl.dataset.id]);
+    applySelection();
+  } else if (linkEl) {
+    if (!selection.has(linkEl.dataset.link)) selection = new Set([linkEl.dataset.link]);
     applySelection();
   } else if (ink) {
     if (!selection.has(ink.id)) selection = new Set([ink.id]);

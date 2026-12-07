@@ -97,6 +97,7 @@ hand-made range). `boxId` pins the note to a box, or `null`.
 { "id": "fc1", "type": "box", "shape": "process", "label": "Write it down", "color": "yellow", "x": 310, "y": 810, "w": 190, "h": 90 }
 { "id": "lane1", "type": "box", "container": true, "label": "Swimlane", "x": 40, "y": 100, "w": 600, "h": 260 }
 { "id": "l1", "type": "arrow", "from": "n1", "to": "n2", "line": "straight", "ends": "both", "dash": "dashed", "width": 4.5 }
+{ "id": "l2", "type": "arrow", "from": "n1", "to": "n2", "dash": "none", "label": "✓", "labelSize": 28 }   // connected, no line drawn
 { "id": "trace1", "type": "trace", "of": { "board": "b-1a2b3c", "item": "n4" }, "x": 900, "y": 260, "w": 190, "h": 150 }   // live view of another item   // shape: process decision terminator data document database hexagon circle cloud
 ```
 
@@ -154,6 +155,17 @@ point), and `dash` is `solid` (default), `dashed` or `dotted`. The dash is sized
 from the line's `width`. Both fields are omitted when they hold their default,
 so an old line reads exactly as it did. The head is a second path and the dot a
 `<circle>` in the same SVG, and the PNG painter strokes the same geometry.
+
+A link (`arrow`) takes `dash: "none"` as well: nothing is stroked, no head or
+dot is drawn, but the item stays a connection — it still selects, still moves
+with its two ends and still exports. What shows is its `label`, drawn at the
+middle point on a white pill, at `labelSize` pixels (6–72, default 11). Labels
+are ordinary text, so a symbol such as `✓`, `⚡` or `?` is just a short label:
+
+```json
+{ "id": "l2", "type": "arrow", "from": "n1", "to": "n2",
+  "dash": "none", "label": "✓", "labelSize": 28 }
+```
 
 Notes, writing and boxes can carry simple type styling, set by **Edit in
 dialog…**: `fontWeight` (400 or 700), `fontStyle` (`italic`), `underline`

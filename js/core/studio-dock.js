@@ -368,6 +368,7 @@ export function initStudioDock(ctx) {
       ['Solid', { dash: 'solid' }],
       ['Dashed', { dash: 'dashed' }],
       ['Dotted', { dash: 'dotted' }],
+      ['No line', { dash: 'none' }],
     ].forEach(([lbl, patch]) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -377,6 +378,45 @@ export function initStudioDock(ctx) {
       styleRow.appendChild(b);
     });
     secConn.appendChild(styleRow);
+
+    // A connector can be nothing but its symbol. These write the label at the
+    // middle point; the label sizes below make it big enough to read across the
+    // board, and "No line" hides the line so only the symbol joins the two.
+    const labelTitle = document.createElement('div');
+    labelTitle.className = 'fc-sec-title';
+    labelTitle.textContent = 'Link label & symbols';
+    secConn.appendChild(labelTitle);
+
+    const labelRow = document.createElement('div');
+    labelRow.className = 'fc-pill-row';
+    [['A S', 11], ['A M', 16], ['A L', 24], ['A XL', 36]].forEach(([lbl, labelSize]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fc-mini-pill';
+      b.textContent = lbl;
+      b.title = `Label size ${labelSize}px`;
+      b.addEventListener('click', () => styleLinks({ labelSize }));
+      labelRow.appendChild(b);
+    });
+    secConn.appendChild(labelRow);
+
+    const symRow = document.createElement('div');
+    symRow.className = 'fc-pill-row';
+    ['✓', '✗', '?', '!', '⚡', '★', '⚙', '🔒', '✉', '☎', '⏱', '⇄', '∞', '→'].forEach((sym) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'fc-mini-pill';
+      b.textContent = sym;
+      b.title = `Label the selected link ${sym}`;
+      b.addEventListener('click', () => styleLinks({ label: sym }));
+      symRow.appendChild(b);
+    });
+    secConn.appendChild(symRow);
+
+    const symHint = document.createElement('p');
+    symHint.className = 'fc-dock-tip';
+    symHint.textContent = 'Select a connector, then pick a symbol and a size. “No line” leaves only the symbol at the middle, so two things can be joined without a visible line. Double-click a connector to type any label.';
+    secConn.appendChild(symHint);
 
     // Section 2: Drawn Lines (point-to-point)
     const secRule = document.createElement('div');

@@ -3,6 +3,25 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.20.0
+
+- **Thought bubbles.** Two new stencils under Things — *Thought bubble* and
+  *Thought bubble ↴* — draw a scalloped cloud with three bubbles trailing from
+  its lower corner, and the words sit inside the cloud. Rotate or mirror the
+  shape to aim the tail at whatever is doing the thinking.
+- **Connections without a line.** A link's dash can now be `none`: the two
+  things stay joined, the link still selects, moves and exports, but only its
+  label is drawn. That gives a symbol or a word between two parts with no line
+  running across the board.
+- **Labels and symbols on links.** Every link label is a normal label, so a
+  check, an arrow, a warning sign or a word works. `labelSize` sets the type —
+  from 6px to 72px — and the white pill around it grows with the words instead
+  of clipping them. Pick sizes and symbols from **Links ▾** or the Lines tab of
+  the Studio panel; double-click a link to type any label.
+- **Select a link by clicking it.** The line, an invisible connection's hit
+  strip and the label pill all select the link, and right-clicking any of them
+  opens the link's own menu.
+
 ## 0.19.1
 
 - **Middle-button panning works on Windows again.** The press now runs on

@@ -20,7 +20,7 @@ const FIELDS = {
   box: ['x', 'y', 'w', 'h', 'label', 'shape', 'list', 'rich', 'color', 'angle', 'fill', 'stroke', 'strokeWidth', 'fillOpacity', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align', 'container', 'material', 'img', 'imgFit', 'imgW', 'imgH'],
   stroke: ['points', 'color', 'width', 'opacity', 'kind', 'line'],
   image: ['x', 'y', 'w', 'h', 'src'],
-  arrow: ['from', 'to', 'x1', 'y1', 'x2', 'y2', 'line', 'ends', 'dash', 'width', 'points'],
+  arrow: ['from', 'to', 'x1', 'y1', 'x2', 'y2', 'line', 'ends', 'dash', 'width', 'points', 'label', 'labelSize', 'color'],
   trace: ['x', 'y', 'w', 'h', 'of'],
 };
 
@@ -138,8 +138,17 @@ export function installCommands(host) {
   function styleArrow(it) {
     it.line = ['straight', 'curve', 'routed', 'orthogonal'].includes(it.line) ? it.line : 'curve';
     it.ends = ['none', 'one', 'both', 'dot'].includes(it.ends) ? it.ends : 'one';
-    it.dash = ['solid', 'dashed', 'dotted'].includes(it.dash) ? it.dash : 'solid';
+    it.dash = ['solid', 'dashed', 'dotted', 'none'].includes(it.dash) ? it.dash : 'solid';
     it.width = isNum(it.width) ? Math.max(1, Math.min(12, Number(it.width))) : 2.4;
+    if (it.label !== undefined) {
+      const label = text(it.label);
+      if (label) it.label = label;
+      else delete it.label;
+    }
+    if (it.labelSize !== undefined) {
+      it.labelSize = isNum(it.labelSize) ? Math.max(6, Math.min(72, Number(it.labelSize))) : 11;
+    }
+    if (it.color !== undefined) it.color = text(it.color) || '#8a5a2b';
     return it;
   }
 
@@ -630,7 +639,7 @@ export function installCommands(host) {
   };
 
   const board = {
-    version: '0.19.1',
+    version: '0.20.0',
     commands: Object.keys(commands).sort(),
     run(name, args = {}) {
       const fn = commands[name];
