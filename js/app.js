@@ -7533,6 +7533,12 @@ function addMaterial(kind, colorId) {
       x: Math.round(c.x - 150), y: Math.round(c.y - 180), w: 300, h: 360,
       label: 'Binder stack',
     };
+  } else if (kind === 'fileFolder') {
+    it = {
+      id: uid(), type: 'box', material: 'fileFolder', container: true,
+      x: Math.round(c.x - 170), y: Math.round(c.y - 125), w: 340, h: 250,
+      label: 'File Folder', fill: '#f3d9a4', stroke: '#b7893b', ink: '#3d2a08',
+    };
   } else {
     it = {
       id: uid(), type: 'box', container: true,

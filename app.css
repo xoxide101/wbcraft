@@ -3347,3 +3347,26 @@ body.presenting .fc-stencil-dock { display: none !important; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Manila File Folder material */
+.box[data-material="fileFolder"] {
+  background: linear-gradient(180deg, #f6e1b4 0%, #edd092 100%) !important;
+  border: 1.8px solid #b7893b !important;
+  border-radius: 3px 10px 8px 8px !important;
+  box-shadow: 0 4px 12px rgba(90, 60, 10, 0.14) !important;
+}
+.box[data-material="fileFolder"] .box-label {
+  background: #f6e1b4 !important;
+  border: 1.5px solid #b7893b !important;
+  border-bottom: none !important;
+  border-radius: 6px 6px 0 0 !important;
+  top: -22px !important;
+  left: 10px !important;
+  padding: 2px 12px !important;
+  color: #3d2a08 !important;
+  font-weight: 700 !important;
+}
+.fc-mat-swatch.mat-folder {
+  background: linear-gradient(180deg, #f6e1b4, #e5c37a);
+  border: 1.5px solid #b7893b;
+}

@@ -218,6 +218,7 @@ export function initStudioDock(ctx) {
       { kind: 'graph', name: 'Graph Paper', sub: '1 cm Squares', cls: 'mat-graph' },
       { kind: 'binder', name: 'Ring Binder', sub: 'Book binder · Lined', cls: 'mat-binder' },
       { kind: 'spiralNotebook', name: 'Spiral Notebook', sub: 'Wire bound · Lined', cls: 'mat-spiral' },
+      { kind: 'fileFolder', name: 'File Folder', sub: 'Manila · Holds items', cls: 'mat-folder' },
       { kind: 'tablet', name: 'Tablet 11″', sub: 'iPad / Galaxy Tab', cls: 'mat-tablet' },
       { kind: 'paperStack', name: 'Paper Stack', sub: 'Plain sheets', cls: 'mat-paper' },
       { kind: 'notepadStack', name: 'Notepad Stack', sub: 'White pads', cls: 'mat-notepad' },
