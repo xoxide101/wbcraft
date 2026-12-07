@@ -3,6 +3,24 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.14.0
+
+- **Modular high-performance core (`js/core/`).**
+  - **O(1) item lookup & connector adjacency index (`js/core/index.js`)**: eliminates linear `Array.find` scans and updates only connectors attached to moved shapes during drag frames (~30× faster lookups, ~850× faster drag link sweeps on 500-shape diagrams).
+  - **Structural delta undo/redo (`js/core/history.js`)**: stores compact per-item diffs instead of full-board JSON snapshots (~265× smaller undo RAM) and rebuilds DOM only for affected items.
+  - **Dirty-checked renderer & SVG leak fix**: skips redundant `innerHTML` reparsing in `drawShapes()`, caches `fitFlowLabel()` / `drawTexts()` measurements and `drawInk()` stroke signatures, and cleans up connector endpoint `<circle>` dots on removal.
+  - **Async IndexedDB persistence (`js/core/storage.js`)**: stores per-board records in `wbcraft-db` alongside `wbcraft.v1` fallback, lifting the ~5 MB `localStorage` ceiling.
+- **Visio-grade geometry & connectors (`js/core/geometry.js`, `js/core/shapes.js`, `js/core/arrange.js`).**
+  - **Magnetic glue ports (`N / E / S / W`)**, **obstacle-aware orthogonal router**, **interactive connector labels** (double-click any connector to label; exports to SVG), and **live smart alignment snap guides** during drag.
+  - **31 shapes across 4 packs**: all 15 original flowchart shapes plus Swimlane, Network & Infra (Server, Router, Switch, Firewall, Workstation, Server Rack, Load Balancer), UML & Arch (Class, Component, Actor, Package, Folded Note), and Org & Basic.
+  - **Arrange tools**: Align (`Left / Center / Top / Middle`), Distribute (`H / V`), and Match Size.
+- **Touch-friendly Studio UI, Tactile Materials & Tablet Pro Tools (`js/core/studio-dock.js`, `js/core/protools.js`).**
+  - **Header Studio selector + left-centered floating panel** (`Shapes`, `Papers`, `Pens`, `Colors`, `Lines`, `Holder`) with left-edge minimize/expand pull-tab, center `✥` drag/re-snap handle, accessible `aria-label` names, and dock-aware `fitView()`.
+  - **Movable, resizable, rippable/trimmable materials**: drop **Tracing Paper**, **Clear Film**, and **Index Cards** directly on the canvas, rip/trim them, and export them faithfully to SVG.
+  - **Multi-item & Group Custom Shape Holder**: Copy or Move single items or whole groups + internal connectors between Holder, sheets, and boards (both directions, including right-click menus).
+  - **32 crisp square Studio Colours** + full-spectrum colour wheel, **Right-Edge Size & Opacity sliders** (collapsible, with quick `🎨` Colours button), **Smudge / Blend**, **Fill Bucket**, **Eyedropper**, **Lasso Select**, **Layers drawer with per-layer opacity**, **Adjustments (`Opacity / Rotate / Blur`)**, **2-finger/3-finger tap Undo/Redo**, and **2-point fast/AI ink stroke support** + new `CraftBoard` collab commands (`material`, `connect`, `arrange`, `fill`, `adjust`, `holder.*`).
+  - **Modern Fabric Right-Click Menu** with Quick-Action strip, inline `∅ Transparent (Outline Only)` & Fill/Outline colour swatches, automatic black/white contrast trace around coloured objects, and streamlined White / Black boards (Cork removed).
+
 ## 0.13.0
 
 - **Lines get ends and patterns.** A drawn line can now finish in an

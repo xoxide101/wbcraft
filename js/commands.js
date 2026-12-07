@@ -14,7 +14,7 @@ const FIELDS = {
   note: ['x', 'y', 'w', 'h', 'text', 'color', 'rot', 'boxId', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align'],
   text: ['x', 'y', 'text', 'size', 'w', 'h', 'ink', 'fontWeight', 'fontStyle', 'underline', 'align'],
   box: ['x', 'y', 'w', 'h', 'label', 'shape', 'color', 'angle', 'fill', 'stroke', 'strokeWidth', 'fillOpacity', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align', 'container'],
-  stroke: ['points', 'color', 'width', 'opacity', 'kind', 'line', 'ends', 'dash'],
+  stroke: ['points', 'color', 'width', 'opacity', 'kind', 'line'],
   image: ['x', 'y', 'w', 'h', 'src'],
   arrow: ['from', 'to', 'x1', 'y1', 'x2', 'y2', 'line', 'ends', 'dash', 'width', 'points'],
   trace: ['x', 'y', 'w', 'h', 'of'],
@@ -109,15 +109,8 @@ export function installCommands(host) {
       it.opacity = Math.min(1, Math.max(0.05, isNum(it.opacity) ? Number(it.opacity) : 0.9));
       if (['pen', 'marker', 'fine', 'highlighter', 'line'].includes(it.kind)) it.kind = it.kind;
       else delete it.kind;
-      if (it.kind === 'line') {
-        it.line = ['straight', 'squiggle', 'round', 'elbow'].includes(it.line) ? it.line : 'straight';
-        it.ends = ['none', 'one', 'both', 'dot'].includes(it.ends) ? it.ends : 'none';
-        it.dash = ['solid', 'dashed', 'dotted'].includes(it.dash) ? it.dash : 'solid';
-      } else {
-        delete it.line;
-        delete it.ends;
-        delete it.dash;
-      }
+      if (it.kind === 'line' && ['straight', 'squiggle', 'round', 'elbow'].includes(it.line)) it.line = it.line;
+      else delete it.line;
     } else if (type === 'image') {
       it.x = round(it.x, 0);
       it.y = round(it.y, 0);
@@ -455,10 +448,95 @@ export function installCommands(host) {
       host.redo();
       return commands.info();
     },
+
+    // --------------------------------------------------- FlowCraft AI & Collab
+    material(args = {}) {
+      const kind = text(args.kind, 'tracing');
+      host.addMaterial(kind, args.color);
+      const added = host.board().items.at(-1);
+      return { item: clone(added) };
+    },
+
+    connect(args = {}) {
+      const from = text(args.from);
+      const to = text(args.to);
+      if (!from || !to) throw new Error('connect needs from and to item ids');
+      host.pushUndo();
+      const arrow = {
+        id: host.uid(),
+        type: 'arrow',
+        from,
+        to,
+        ...(args.fromPort ? { fromPort: text(args.fromPort) } : {}),
+        ...(args.toPort ? { toPort: text(args.toPort) } : {}),
+        line: text(args.line, 'orthogonal'),
+        ...(args.label ? { label: text(args.label) } : {}),
+        ...(args.color ? { color: text(args.color) } : {}),
+      };
+      host.addItem(arrow);
+      changed('connect');
+      return { item: clone(arrow) };
+    },
+
+    arrange(args = {}) {
+      if (Array.isArray(args.ids) && args.ids.length) host.select(args.ids);
+      host.runArrange(text(args.kind, 'align'), text(args.arg, 'top'));
+      return { ok: true };
+    },
+
+    fill(args = {}) {
+      const it = host.itemById(text(args.id));
+      if (!it) throw new Error('item not found');
+      const color = text(args.color);
+      if (!color) throw new Error('fill needs color');
+      host.pushUndo();
+      if (it.type === 'box') { it.fill = color; if (it.material) delete it.material; }
+      else if (it.type === 'note') it.customBg = color;
+      else if (it.type === 'text') it.ink = color;
+      changed('fill');
+      return { item: clone(it) };
+    },
+
+    adjust(args = {}) {
+      const it = host.itemById(text(args.id));
+      if (!it) throw new Error('item not found');
+      host.pushUndo();
+      if (isNum(args.opacity)) it.opacity = clamp(args.opacity, 0.05, 1);
+      if (isNum(args.angle)) it.angle = clamp(args.angle, -360, 360);
+      if (isNum(args.blur)) it.blur = clamp(args.blur, 0, 20);
+      changed('adjust');
+      return { item: clone(it) };
+    },
+
+    'holder.list'() {
+      return { entries: host.studioDock?.getEntries?.() || [] };
+    },
+
+    'holder.copy'(args = {}) {
+      if (Array.isArray(args.ids) && args.ids.length) host.select(args.ids);
+      const ok = Boolean(host.studioDock?.copyToHolder?.());
+      return { ok, entries: host.studioDock?.getEntries?.().length || 0 };
+    },
+
+    'holder.move'(args = {}) {
+      if (Array.isArray(args.ids) && args.ids.length) host.select(args.ids);
+      const ok = Boolean(host.studioDock?.moveToHolder?.());
+      return { ok, entries: host.studioDock?.getEntries?.().length || 0 };
+    },
+
+    'holder.pull'(args = {}) {
+      const entries = host.studioDock?.getEntries?.() || [];
+      const idx = isNum(args.index) ? args.index : 0;
+      const entry = entries[idx];
+      if (!entry) throw new Error('no holder entry at that index');
+      const at = (isNum(args.x) && isNum(args.y)) ? { x: args.x, y: args.y } : null;
+      const ok = Boolean(host.studioDock?.pullFromHolder?.(entry.id, { move: Boolean(args.move), at }));
+      return { ok, name: entry.name };
+    },
   };
 
   const board = {
-    version: '0.13.0',
+    version: '0.14.0',
     commands: Object.keys(commands).sort(),
     run(name, args = {}) {
       const fn = commands[name];

@@ -8,7 +8,7 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.13.0.
+changes; the current one is 0.14.0.
 
 Pin a version instead: [0.13.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.13.0.zip),
 [0.12.4](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.12.4.zip),
@@ -135,11 +135,13 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
 
 ## What is here
 
-    index.html   app shell and layers
-    app.css      surfaces, paper/tape look, toolbars
-    js/app.js    the whole app (one ES module)
+    index.html   app shell, header Studio selector, and layers
+    app.css      Fabric surfaces, Studio dock, edge sliders, tactile materials
+    js/app.js    main application shell and canvas renderer
+    js/core/     modular core engine (index, history, storage, geometry, shapes, arrange, studio-dock, protools)
     js/sync.js   optional live sync with server.js
-    js/commands.js  window.CraftBoard — the board as commands
+    js/commands.js  window.CraftBoard — the board as commands (0.14.0)
+    test/core-bench.mjs  core unit tests & 500-shape performance benchmark
     server.js    static server + REST API + SSE + 3-way merge (no deps)
     cli.js       terminal client for the API (no deps)
     docs/API.md  API, CLI and agent documentation
