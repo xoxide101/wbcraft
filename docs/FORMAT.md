@@ -201,11 +201,11 @@ snapshots, live in the JSON, so big pictures make the file big.
 
 ## The sample board
 
-`js/samples.js` holds a 112-item everything board: notes in several sizes and
+`js/samples.js` holds a 119-item everything board: notes in several sizes and
 colours inside a container box, loose writing and ink, plain and labelled
 links, every shape pack, rich text and every list style, one picture in all
-five fill modes, all seven paper materials, and the five flags hanging off a
-thought cloud. There are also marks on the tracing paper and a note on the
+five fill modes, all seven paper materials plus the six notebooks and props,
+and the five flags hanging off a thought cloud. There are also marks on the tracing paper and a note on the
 film. **Load sample board** in the `⋯` menu inserts a fresh copy
 (item ids are re-minted on load). It is the place to try new styles and shapes:
 add them there and every load shows them.

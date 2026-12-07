@@ -2,8 +2,8 @@
 //
 // It is deliberately a big sheet: one panel for every item type and feature —
 // notes in a box, loose writing, ink, labelled links, all shape packs, rich
-// text and lists, all five image fits, every paper material, and the post-it
-// flag pack with a thought cloud. Loading it fits the whole thing on screen,
+// text and lists, all five image fits, every paper and prop material, and the
+// post-it flag pack with a thought cloud. Loading it fits the whole thing on screen,
 // so expect to zoom in for the detail. "Load sample board" in the ⋯ menu
 // builds a fresh copy.
 //
@@ -140,52 +140,61 @@ const BOARD = {
     { id: 'paper-note', type: 'note', x: 1870, y: 1140, w: 190, h: 150, color: 'peach', rot: 1.1, text: 'Drag, resize, rip or trim any sheet.' },
     { id: 'paper-cap', type: 'text', x: 1870, y: 1310, w: 640, h: 70, size: 15, text: 'Materials are movable sheets. Punched papers carry holes and margins, legal pad its gummed top, graph paper its grid — and SVG exports draw them all.' },
 
+    // Notebooks and props: ordinary boxes wearing a look.
+    { id: 'prop-binder', type: 'box', material: 'binder', label: 'Ring binder', x: 40, y: 1470, w: 300, h: 380 },
+    { id: 'prop-spiral', type: 'box', material: 'spiralNotebook', label: 'Spiral notebook', x: 370, y: 1470, w: 300, h: 390 },
+    { id: 'prop-tablet', type: 'box', material: 'tablet', label: '11″ tablet', x: 700, y: 1470, w: 340, h: 240 },
+    { id: 'prop-paper', type: 'box', material: 'paperStack', label: 'Paper stack', x: 1070, y: 1470, w: 290, h: 370 },
+    { id: 'prop-notepad', type: 'box', material: 'notepadStack', label: 'Notepad stack', x: 1390, y: 1470, w: 280, h: 340 },
+    { id: 'prop-binders', type: 'box', material: 'binderStack', label: 'Binder stack', x: 1700, y: 1470, w: 300, h: 360 },
+    { id: 'prop-cap', type: 'text', x: 2040, y: 1470, w: 520, h: 160, size: 15, text: 'Notebooks and props are boxes with a look: write on the tablet, label a spine, link them and resize them like any other sheet. SVG exports draw the rings, wire, screen and stacks.' },
+
     // -------------------------------------------- network, UML, things, flags
-    { id: 'sec-shapes', type: 'text', x: 40, y: 1500, w: 1200, h: 30, size: 24, text: '7 · Network, UML, Things & Post-it flags' },
-    { id: 'ne-server', type: 'box', shape: 'server', label: 'Server', color: 'white', x: 40, y: 1548, w: 150, h: 100 },
-    { id: 'ne-router', type: 'box', shape: 'router', label: 'Router', color: 'white', x: 210, y: 1548, w: 150, h: 100 },
-    { id: 'ne-firewall', type: 'box', shape: 'firewall', label: 'Firewall', color: 'white', x: 380, y: 1548, w: 140, h: 100 },
-    { id: 'ne-switch', type: 'box', shape: 'switch', label: 'Switch', color: 'white', x: 540, y: 1548, w: 140, h: 100 },
-    { id: 'ne-rack', type: 'box', shape: 'rack', label: 'Rack', color: 'white', x: 700, y: 1540, w: 120, h: 118 },
-    { id: 'um-class', type: 'box', shape: 'umlClass', label: 'Class', color: 'white', x: 40, y: 1690, w: 170, h: 110 },
-    { id: 'um-component', type: 'box', shape: 'component', label: 'Component', color: 'white', x: 230, y: 1690, w: 160, h: 100 },
-    { id: 'um-actor', type: 'box', shape: 'actor', label: 'Actor', color: 'white', x: 410, y: 1680, w: 130, h: 122 },
-    { id: 'um-pkg', type: 'box', shape: 'pkg', label: 'Package', color: 'white', x: 560, y: 1690, w: 150, h: 110 },
-    { id: 'um-pod', type: 'box', shape: 'pod', label: 'Pod', color: 'white', x: 730, y: 1690, w: 120, h: 100 },
+    { id: 'sec-shapes', type: 'text', x: 40, y: 1930, w: 1200, h: 30, size: 24, text: '7 · Network, UML, Things & Post-it flags' },
+    { id: 'ne-server', type: 'box', shape: 'server', label: 'Server', color: 'white', x: 40, y: 1978, w: 150, h: 100 },
+    { id: 'ne-router', type: 'box', shape: 'router', label: 'Router', color: 'white', x: 210, y: 1978, w: 150, h: 100 },
+    { id: 'ne-firewall', type: 'box', shape: 'firewall', label: 'Firewall', color: 'white', x: 380, y: 1978, w: 140, h: 100 },
+    { id: 'ne-switch', type: 'box', shape: 'switch', label: 'Switch', color: 'white', x: 540, y: 1978, w: 140, h: 100 },
+    { id: 'ne-rack', type: 'box', shape: 'rack', label: 'Rack', color: 'white', x: 700, y: 1970, w: 120, h: 118 },
+    { id: 'um-class', type: 'box', shape: 'umlClass', label: 'Class', color: 'white', x: 40, y: 2120, w: 170, h: 110 },
+    { id: 'um-component', type: 'box', shape: 'component', label: 'Component', color: 'white', x: 230, y: 2120, w: 160, h: 100 },
+    { id: 'um-actor', type: 'box', shape: 'actor', label: 'Actor', color: 'white', x: 410, y: 2110, w: 130, h: 122 },
+    { id: 'um-pkg', type: 'box', shape: 'pkg', label: 'Package', color: 'white', x: 560, y: 2120, w: 150, h: 110 },
+    { id: 'um-pod', type: 'box', shape: 'pod', label: 'Pod', color: 'white', x: 730, y: 2120, w: 120, h: 100 },
 
-    { id: 'th-folder', type: 'box', shape: 'folder', label: 'Folder', color: 'lemon', x: 900, y: 1548, w: 150, h: 100 },
-    { id: 'th-file', type: 'box', shape: 'fileCard', label: 'File', color: 'white', x: 1070, y: 1540, w: 140, h: 110 },
-    { id: 'th-tag', type: 'box', shape: 'tag', label: 'Tag', color: 'mint', x: 1230, y: 1548, w: 160, h: 90 },
-    { id: 'th-speech', type: 'box', shape: 'speech', label: 'Speech', color: 'sky', x: 1410, y: 1540, w: 160, h: 100 },
-    { id: 'th-window', type: 'box', shape: 'window', label: 'Window', color: 'white', x: 900, y: 1690, w: 150, h: 100 },
-    { id: 'th-frame', type: 'box', shape: 'frame', label: 'Frame', color: 'white', x: 1070, y: 1690, w: 130, h: 100 },
-    { id: 'th-cylinder', type: 'box', shape: 'cylinder', label: 'Cylinder', color: 'rose', x: 1220, y: 1690, w: 120, h: 110 },
-    { id: 'th-arrow', type: 'box', shape: 'blockArrow', label: 'Arrow', color: 'peach', x: 1360, y: 1690, w: 180, h: 100 },
-    { id: 'basic-chevron', type: 'box', shape: 'chevron', label: 'Chevron', color: 'lemon', x: 900, y: 1818, w: 150, h: 78 },
-    { id: 'basic-callout', type: 'box', shape: 'callout', label: 'Callout', color: 'sky', x: 1070, y: 1812, w: 155, h: 88 },
-    { id: 'basic-star', type: 'box', shape: 'star', label: 'Star', color: 'peach', x: 1245, y: 1812, w: 140, h: 90 },
-    { id: 'basic-org', type: 'box', shape: 'orgRole', label: 'Org role', color: 'white', x: 1405, y: 1818, w: 160, h: 80 },
+    { id: 'th-folder', type: 'box', shape: 'folder', label: 'Folder', color: 'lemon', x: 900, y: 1978, w: 150, h: 100 },
+    { id: 'th-file', type: 'box', shape: 'fileCard', label: 'File', color: 'white', x: 1070, y: 1970, w: 140, h: 110 },
+    { id: 'th-tag', type: 'box', shape: 'tag', label: 'Tag', color: 'mint', x: 1230, y: 1978, w: 160, h: 90 },
+    { id: 'th-speech', type: 'box', shape: 'speech', label: 'Speech', color: 'sky', x: 1410, y: 1970, w: 160, h: 100 },
+    { id: 'th-window', type: 'box', shape: 'window', label: 'Window', color: 'white', x: 900, y: 2120, w: 150, h: 100 },
+    { id: 'th-frame', type: 'box', shape: 'frame', label: 'Frame', color: 'white', x: 1070, y: 2120, w: 130, h: 100 },
+    { id: 'th-cylinder', type: 'box', shape: 'cylinder', label: 'Cylinder', color: 'rose', x: 1220, y: 2120, w: 120, h: 110 },
+    { id: 'th-arrow', type: 'box', shape: 'blockArrow', label: 'Arrow', color: 'peach', x: 1360, y: 2120, w: 180, h: 100 },
+    { id: 'basic-chevron', type: 'box', shape: 'chevron', label: 'Chevron', color: 'lemon', x: 900, y: 2248, w: 150, h: 78 },
+    { id: 'basic-callout', type: 'box', shape: 'callout', label: 'Callout', color: 'sky', x: 1070, y: 2242, w: 155, h: 88 },
+    { id: 'basic-star', type: 'box', shape: 'star', label: 'Star', color: 'peach', x: 1245, y: 2242, w: 140, h: 90 },
+    { id: 'basic-org', type: 'box', shape: 'orgRole', label: 'Org role', color: 'white', x: 1405, y: 2248, w: 160, h: 80 },
 
-    { id: 'flag-cloud', type: 'box', shape: 'mindThought', label: 'Thought cloud', fill: '#fff8e1', x: 1600, y: 1540, w: 260, h: 140 },
-    { id: 'flag-right', type: 'box', shape: 'flagRight', label: 'Flag →', color: 'yellow', x: 1920, y: 1548, w: 200, h: 80 },
-    { id: 'flag-both', type: 'box', shape: 'flagBoth', label: 'Flag ↔', color: 'mint', x: 2150, y: 1548, w: 200, h: 80 },
-    { id: 'flag-soft', type: 'box', shape: 'flagThought', label: 'Soft flag', color: 'lavender', x: 2380, y: 1548, w: 180, h: 80 },
-    { id: 'flag-left', type: 'box', shape: 'flagLeft', label: 'Flag ←', color: 'sky', x: 1920, y: 1660, w: 200, h: 80 },
-    { id: 'flag-ribbon', type: 'box', shape: 'flagNotch', label: 'Ribbon', color: 'rose', x: 2150, y: 1660, w: 200, h: 80 },
-    { id: 'flag-image', type: 'box', shape: 'flagRight', label: 'Image flag', x: 2380, y: 1660, w: 180, h: 80, img: PIC, imgW: 240, imgH: 160, imgFit: 'fill' },
+    { id: 'flag-cloud', type: 'box', shape: 'mindThought', label: 'Thought cloud', fill: '#fff8e1', x: 1600, y: 1970, w: 260, h: 140 },
+    { id: 'flag-right', type: 'box', shape: 'flagRight', label: 'Flag →', color: 'yellow', x: 1920, y: 1978, w: 200, h: 80 },
+    { id: 'flag-both', type: 'box', shape: 'flagBoth', label: 'Flag ↔', color: 'mint', x: 2150, y: 1978, w: 200, h: 80 },
+    { id: 'flag-soft', type: 'box', shape: 'flagThought', label: 'Soft flag', color: 'lavender', x: 2380, y: 1978, w: 180, h: 80 },
+    { id: 'flag-left', type: 'box', shape: 'flagLeft', label: 'Flag ←', color: 'sky', x: 1920, y: 2090, w: 200, h: 80 },
+    { id: 'flag-ribbon', type: 'box', shape: 'flagNotch', label: 'Ribbon', color: 'rose', x: 2150, y: 2090, w: 200, h: 80 },
+    { id: 'flag-image', type: 'box', shape: 'flagRight', label: 'Image flag', x: 2380, y: 2090, w: 180, h: 80, img: PIC, imgW: 240, imgH: 160, imgFit: 'fill' },
     { id: 'flag-a1', type: 'arrow', from: 'flag-cloud', to: 'flag-right', label: 'why', ends: 'one' },
     { id: 'flag-a2', type: 'arrow', from: 'flag-cloud', to: 'flag-both', label: 'how', dash: 'dashed' },
     { id: 'flag-a3', type: 'arrow', from: 'flag-cloud', to: 'flag-soft', label: 'note', line: 'orthogonal' },
     { id: 'flag-a4', type: 'arrow', from: 'flag-cloud', to: 'flag-left', ends: 'both' },
-    { id: 'flag-cap', type: 'text', x: 1600, y: 1760, w: 960, h: 46, size: 15, text: 'Flags are shapes, not stickers: connect them with arrow ends, turn either way, and use the Mind map Thought as the cloud they hang from.' },
+    { id: 'flag-cap', type: 'text', x: 1600, y: 2190, w: 960, h: 46, size: 15, text: 'Flags are shapes, not stickers: connect them with arrow ends, turn either way, and use the Mind map Thought as the cloud they hang from.' },
 
     // --------------------------------------------------- layer notes (hidden)
-    { id: 't-trace', type: 'text', layer: 'tracing', x: 1600, y: 1830, w: 420, h: 28, size: 17, text: 'on tracing paper — switch the sheet on' },
+    { id: 't-trace', type: 'text', layer: 'tracing', x: 1600, y: 2260, w: 420, h: 28, size: 17, text: 'on tracing paper — switch the sheet on' },
     { id: 'trace-mark', type: 'stroke', layer: 'tracing', kind: 'pen', width: 2.5, opacity: 0.9, color: '#b23a2f', points: [[1602, 1878], [1680, 1858], [1760, 1882], [1840, 1858]] },
-    { id: 'film-note', type: 'note', layer: 'film', x: 1900, y: 1830, w: 210, h: 90, color: 'peach', rot: -2, boxId: null, text: 'On the clear film — hidden until switched on.' },
-    { id: 'layers-cap', type: 'text', x: 40, y: 1900, w: 1500, h: 26, size: 14, text: 'Tracing paper and clear film are real sheets in the bottom bar: switch them on to see the marks stored on them.' },
+    { id: 'film-note', type: 'note', layer: 'film', x: 1900, y: 2260, w: 210, h: 90, color: 'peach', rot: -2, boxId: null, text: 'On the clear film — hidden until switched on.' },
+    { id: 'layers-cap', type: 'text', x: 40, y: 2330, w: 1500, h: 26, size: 14, text: 'Tracing paper and clear film are real sheets in the bottom bar: switch them on to see the marks stored on them.' },
 
-    { id: 'footer', type: 'text', x: 40, y: 1970, w: 2200, h: 26, size: 15, text: 'Fit lands near 30% on a laptop; zoom in, or use the Fit button after moving things. Everything here edits like any other board.' },
+    { id: 'footer', type: 'text', x: 40, y: 2400, w: 2200, h: 26, size: 15, text: 'Fit lands near 30% on a laptop; zoom in, or use the Fit button after moving things. Everything here edits like any other board.' },
   ],
 };
 

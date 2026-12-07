@@ -234,10 +234,11 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   a plain **Paper Stack**, a white **Notepad Stack** and a **Binder Stack** of
   spines. Each is a box underneath, so notes, labels, links, resizing and export
   work exactly as they do on the paper sheets.
-- **The everything board.** *⋯ → Load sample board* now opens a 112-item
+- **The everything board.** *⋯ → Load sample board* now opens a 119-item
   showcase: notes in a container, writing and ink, labelled links, every shape
   pack, rich text and all list styles, the same picture in all five fill modes,
-  every paper material, and the post-it flags hanging off a thought cloud.
+  every paper and prop material, and the post-it flags hanging off a thought
+  cloud.
   It auto-fits (about 20% on a laptop), so zoom in to read the detail.
 - **Finer working resolution.** Snapping now runs at 13 units (2× the old 26),
   so positions and resized shapes can be placed at half the old step, while the
@@ -278,8 +279,8 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
 - Boards travel as JSON: the `⋯` menu can **load a sample board**, **save the
   board as JSON…**, **open a board file…** and **clear this board**. The file
   format is documented in [docs/FORMAT.md](docs/FORMAT.md), and the built-in
-  sample (`js/samples.js`) is a 112-item working example of every item type,
-  shape pack, paper, image fit and text style.
+  sample (`js/samples.js`) is a 119-item working example of every item type,
+  shape pack, paper and prop, image fit and text style.
 - Copy a selection with Ctrl/Cmd+C, switch board, paste it there with
   Ctrl/Cmd+V. Images come from the Image button, a URL, a drop, or a paste.
 - Every note, box and picture keeps its own size: drag the hatched corner to

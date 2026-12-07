@@ -15,7 +15,8 @@ and in the zip name. They should always say the same number.
   - **Binder stack** — coloured binder spines stacked on a shelf.
   They place at sensible sizes, take notes, labels and links, resize, move
   between sheets and export to SVG/PNG with their look, and the server keeps the
-  new material ids instead of dropping them on sync.
+  new material ids instead of dropping them on sync. The sample board now has a
+  row of all six, so *⋯ → Load sample board* shows them beside the papers.
 
 ## 0.20.0
 

@@ -11,7 +11,7 @@ import {
   round1, tiltOf, paperClip, roughRectPoints, pointsPath, arrowSketch,
 } from './vendor/wasm-sketch.js?v=1';
 import { startSync } from './sync.js?v=3';
-import { sampleBoard } from './samples.js?v=8';
+import { sampleBoard } from './samples.js?v=9';
 import { installCommands } from './commands.js?v=23';
 import { parseVisio } from './visio.js?v=2';
 import { BoardIndex } from './core/index.js?v=1';
