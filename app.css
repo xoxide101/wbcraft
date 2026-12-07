@@ -2721,3 +2721,17 @@ body[data-surface="black"] #menu {
   transform: scale(1.12);
   outline: 2px solid #0078d4;
 }
+
+/* Prevent accidental text selection inside Studio panels during canvas drags */
+.fc-stencil-dock,
+.fc-edge-sliders,
+.fc-float-pop {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.fc-stencil-dock input,
+.fc-edge-sliders input,
+.fc-float-pop input {
+  user-select: text;
+  -webkit-user-select: text;
+}

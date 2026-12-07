@@ -2891,7 +2891,7 @@ function penMove(e) {
 function finishStroke(e) {
   const stroke = drag.stroke;
   const points = stroke.points;
-  if (e && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+  if (e && e.type === 'pointerup' && Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
     const p = toWorld(e);
     const [lx, ly] = points[points.length - 1];
     if (Math.hypot(p.x - lx, p.y - ly) > 1) {
