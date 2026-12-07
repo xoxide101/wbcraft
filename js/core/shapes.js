@@ -26,7 +26,7 @@ export const SHAPE_PACKS = [
   },
   {
     id: 'network',
-    name: 'Network & Infra',
+    name: 'Network & Cloud',
     shapes: [
       ['server', 'Server'],
       ['router', 'Router'],
@@ -35,6 +35,9 @@ export const SHAPE_PACKS = [
       ['workstation', 'Workstation'],
       ['rack', 'Server Rack'],
       ['loadBalancer', 'Load Balancer'],
+      ['apiGateway', 'API Gateway'],
+      ['queue', 'Msg Queue'],
+      ['shield', 'Security'],
     ],
   },
   {
@@ -46,15 +49,21 @@ export const SHAPE_PACKS = [
       ['actor', 'Actor'],
       ['pkg', 'Package'],
       ['noteFold', 'Folded Note'],
+      ['pod', 'Container Pod'],
     ],
   },
   {
     id: 'basic',
-    name: 'Org & Basic',
+    name: 'Org, Callouts & Basic',
     shapes: [
       ['orgRole', 'Org Role'],
+      ['chevron', 'Chevron Step'],
+      ['callout', 'Callout'],
       ['triangle', 'Triangle'],
       ['diamondCard', 'Event / Gate'],
+      ['star', 'Star'],
+      ['room', 'Floor Room'],
+      ['door', 'Door Arc'],
     ],
   },
 ];
@@ -154,6 +163,37 @@ export function visioFlowPath(shape, w, h) {
       return `M ${w / 2} 0 L ${w} ${h} H 0 Z`;
     case 'diamondCard':
       return `M ${w * 0.12} 0 H ${w * 0.88} L ${w} ${h * 0.5} L ${w * 0.88} ${h} H ${w * 0.12} L 0 ${h * 0.5} Z`;
+    case 'chevron':
+      return `M 0 0 H ${w * 0.82} L ${w} ${h * 0.5} L ${w * 0.82} ${h} H 0 L ${w * 0.18} ${h * 0.5} Z`;
+    case 'callout':
+      return `M 6 0 H ${w - 6} Q ${w} 0 ${w} 6 V ${h * 0.72} Q ${w} ${h * 0.78} ${w - 6} ${h * 0.78} H ${w * 0.34} L ${w * 0.16} ${h} V ${h * 0.78} H 6 Q 0 ${h * 0.78} 0 ${h * 0.72} V 6 Q 0 0 6 0 Z`;
+    case 'star': {
+      const cx = w / 2, cy = h / 2, rx = w * 0.48, ry = h * 0.48, ix = rx * 0.42, iy = ry * 0.42;
+      const pts = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rX = i % 2 === 0 ? rx : ix;
+        const rY = i % 2 === 0 ? ry : iy;
+        pts.push(`${i ? 'L' : 'M'} ${(cx + Math.cos(a) * rX).toFixed(1)} ${(cy + Math.sin(a) * rY).toFixed(1)}`);
+      }
+      return pts.join(' ') + ' Z';
+    }
+    case 'apiGateway':
+      return `M ${w * 0.22} 0 H ${w * 0.78} L ${w} ${h * 0.5} L ${w * 0.78} ${h} H ${w * 0.22} L 0 ${h * 0.5} Z`
+        + ` M ${w * 0.3} ${h * 0.35} H ${w * 0.7} M ${w * 0.3} ${h * 0.65} H ${w * 0.7}`;
+    case 'queue':
+      return `M ${w * 0.14} 0 H ${w * 0.86} A ${w * 0.14} ${h / 2} 0 0 1 ${w * 0.86} ${h} H ${w * 0.14} A ${w * 0.14} ${h / 2} 0 0 1 ${w * 0.14} 0 Z`
+        + ` M ${w * 0.86} 0 A ${w * 0.14} ${h / 2} 0 0 0 ${w * 0.86} ${h}`
+        + ` M ${w * 0.36} 0 V ${h} M ${w * 0.58} 0 V ${h}`;
+    case 'shield':
+      return `M ${w * 0.5} 0 L ${w} ${h * 0.18} V ${h * 0.52} C ${w} ${h * 0.78} ${w * 0.74} ${h * 0.94} ${w * 0.5} ${h} C ${w * 0.26} ${h * 0.94} 0 ${h * 0.78} 0 ${h * 0.52} V ${h * 0.18} Z`;
+    case 'pod':
+      return `M 6 0 H ${w - 6} Q ${w} 0 ${w} 6 V ${h - 6} Q ${w} ${h} ${w - 6} ${h} H 6 Q 0 ${h} 0 ${h - 6} V 6 Q 0 0 6 0 Z`
+        + ` M ${w * 0.12} ${h * 0.22} H ${w * 0.88} V ${h * 0.78} H ${w * 0.12} Z`;
+    case 'room':
+      return `M 0 0 H ${w} V ${h} H 0 Z M 4 4 H ${w - 4} V ${h - 4} H 4 Z`;
+    case 'door':
+      return `M 0 ${h} V 0 A ${w} ${h} 0 0 1 ${w} ${h} H 0 Z`;
     default:
       return '';
   }
