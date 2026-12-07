@@ -146,6 +146,24 @@ function makeLargeBoard(nShapes = 500, nLinks = 600) {
     assert.ok(Math.abs(avoidPts[i].x - avoidPts[i - 1].x) < 0.5 || Math.abs(avoidPts[i].y - avoidPts[i - 1].y) < 0.5, 'detour stays strictly orthogonal');
   }
 
+  // Tight gap: shapes a few pixels apart must elbow inside the gap, not loop
+  // up and over the source (the old stub check reversed direction here).
+  const nearL = { id: 'nl', type: 'box', x: 0, y: 0, w: 120, h: 60 };
+  const nearR = { id: 'nr', type: 'box', x: 130, y: 18, w: 120, h: 60 };
+  const tight = routeOrthogonal(portPoint(nearL, 'e'), portPoint(nearR, 'w'), itemRect(nearL), itemRect(nearR));
+  const tightPts = [portPoint(nearL, 'e'), ...tight, portPoint(nearR, 'w')];
+  for (const pt of tightPts) {
+    assert.ok(pt.x >= 119.5 && pt.x <= 130.5, 'tight gap route stays between the facing ports');
+  }
+  assert.ok(tight.length <= 2, 'tight gap route uses at most one elbow');
+
+  const nearT = { id: 'nt', type: 'box', x: 0, y: 0, w: 120, h: 60 };
+  const nearB = { id: 'nb', type: 'box', x: 18, y: 70, w: 120, h: 60 };
+  const tightV = routeOrthogonal(portPoint(nearT, 's'), portPoint(nearB, 'n'), itemRect(nearT), itemRect(nearB));
+  for (const pt of [portPoint(nearT, 's'), ...tightV, portPoint(nearB, 'n')]) {
+    assert.ok(pt.y >= 59.5 && pt.y <= 70.5, 'tight vertical gap route stays between the facing ports');
+  }
+
   // Smart alignment guides snap moving shape's left edge to neighbor's left edge
   const origin = new Map([['a', { x: 0, y: 0, w: 120, h: 60 }]]);
   const snap = computeSnapGuides(['a'], origin, 257, 10, [a, b], () => 'base', 'base', 8);

@@ -19,7 +19,7 @@ import { DeltaHistory, captureState, applyDelta } from './core/history.js?v=1';
 import { saveToIDB, loadFromIDB } from './core/storage.js?v=1';
 import {
   shapePorts, portPoint, nearestPort, bestPortPair, routeOrthogonal, computeSnapGuides, itemRect,
-} from './core/geometry.js?v=1';
+} from './core/geometry.js?v=2';
 import { SHAPE_PACKS, ALL_SHAPES, visioFlowPath } from './core/shapes.js?v=1';
 import { alignItems, distributeItems, matchSize } from './core/arrange.js?v=1';
 import { initStudioDock } from './core/studio-dock.js?v=1';
@@ -5161,9 +5161,44 @@ function styleLinks(patch) {
   setStatus(`Styled ${arrows.length} link${arrows.length === 1 ? '' : 's'}.`);
 }
 
+// Where a shape lands when it is added without a drop point. A new shape sits
+// beside the current selection (so flowcharts and mind maps grow outward),
+// and otherwise cascades from the middle instead of covering whatever is
+// already there.
+function shapeDropSpot(w, h) {
+  const rect = stage.getBoundingClientRect();
+  const centre = toWorld({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+  const anchor = [...selection]
+    .map(itemById)
+    .find((it) => it && (it.type === 'box' || it.type === 'note') && it.w != null && layerOf(it) === activeLayer());
+  let x = centre.x - w / 2;
+  let y = centre.y - h / 2;
+  if (anchor) {
+    x = anchor.x + anchor.w + 32;
+    y = anchor.y + (anchor.h - h) / 2;
+    const viewRight = toWorld({ clientX: rect.right - 12, clientY: rect.top + 12 }).x;
+    if (x + w > viewRight) {
+      // No room on the right: continue below the anchor instead.
+      x = anchor.x + (anchor.w - w) / 2;
+      y = anchor.y + anchor.h + 40;
+    }
+  }
+  const others = board().items.filter((it) => it && it !== anchor && it.w != null && it.h != null
+    && (it.type === 'box' || it.type === 'note' || it.type === 'image') && layerOf(it) === activeLayer());
+  for (let guard = 0; guard < 30; guard += 1) {
+    const clash = others.some((it) => x < it.x + it.w + 8 && x + w + 8 > it.x && y < it.y + it.h + 8 && y + h + 8 > it.y);
+    if (!clash) break;
+    x += 28;
+    y += 28;
+  }
+  return { x, y };
+}
+
 function addFlow(shape, at = null) {
   if (!FLOW_SHAPES[shape]) throw new Error('no such shape');
-  const point = at || toWorld({ clientX: window.innerWidth / 2, clientY: window.innerHeight / 2 });
+  const w = 180;
+  const h = 90;
+  const spot = at ? { x: at.x - w / 2, y: at.y - h / 2 } : shapeDropSpot(w, h);
   pushUndo();
   const item = {
     id: uid(),
@@ -5171,10 +5206,10 @@ function addFlow(shape, at = null) {
     shape,
     label: FLOW_SHAPES[shape],
     color: noteColor,
-    x: Math.round(point.x - 90),
-    y: Math.round(point.y - 45),
-    w: 180,
-    h: 90,
+    x: Math.round(spot.x),
+    y: Math.round(spot.y),
+    w,
+    h,
   };
   addItem(item);
   selection = new Set([item.id]);

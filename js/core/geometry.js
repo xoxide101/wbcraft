@@ -147,11 +147,13 @@ export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 2
   const pts = [p1, s1];
 
   if (horiz1 && horiz2) {
-    // Both ports horizontal (E/W)
-    const facing = (n1x > 0 && n2x < 0 && s2.x >= s1.x) || (n1x < 0 && n2x > 0 && s2.x <= s1.x);
+    // Both ports horizontal (E/W). Facing is decided on the ports themselves,
+    // not the stubs: when two shapes sit a few pixels apart the stubs cross
+    // each other and the old test made the route loop up and over the source.
+    const facing = (n1x > 0 && n2x < 0 && p2.x >= p1.x) || (n1x < 0 && n2x > 0 && p2.x <= p1.x);
     if (facing) {
-      const mx = (s1.x + s2.x) / 2;
-      pts.push({ x: mx, y: s1.y }, { x: mx, y: s2.y });
+      const mx = (p1.x + p2.x) / 2;
+      if (Math.abs(p2.y - p1.y) >= 0.5) pts.push({ x: mx, y: s1.y }, { x: mx, y: s2.y });
     } else if (Math.sign(n1x) === Math.sign(n2x)) {
       const outerX = n1x > 0 ? Math.max(s1.x, s2.x) : Math.min(s1.x, s2.x);
       pts.push({ x: outerX, y: s1.y }, { x: outerX, y: s2.y });
@@ -164,11 +166,11 @@ export function routeOrthogonal(p1, p2, fromRect = null, toRect = null, stub = 2
       pts.push({ x: s1.x, y: midY }, { x: s2.x, y: midY });
     }
   } else if (!horiz1 && !horiz2) {
-    // Both ports vertical (N/S)
-    const facing = (n1y > 0 && n2y < 0 && s2.y >= s1.y) || (n1y < 0 && n2y > 0 && s2.y <= s1.y);
+    // Both ports vertical (N/S), same tight-gap rule as the horizontal pair.
+    const facing = (n1y > 0 && n2y < 0 && p2.y >= p1.y) || (n1y < 0 && n2y > 0 && p2.y <= p1.y);
     if (facing) {
-      const my = (s1.y + s2.y) / 2;
-      pts.push({ x: s1.x, y: my }, { x: s2.x, y: my });
+      const my = (p1.y + p2.y) / 2;
+      if (Math.abs(p2.x - p1.x) >= 0.5) pts.push({ x: s1.x, y: my }, { x: s2.x, y: my });
     } else if (Math.sign(n1y) === Math.sign(n2y)) {
       const outerY = n1y > 0 ? Math.max(s1.y, s2.y) : Math.min(s1.y, s2.y);
       pts.push({ x: s1.x, y: outerY }, { x: s2.x, y: outerY });

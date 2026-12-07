@@ -3,6 +3,21 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.14.1
+
+- **Shapes no longer pile up when added.** A shape picked from the stencil
+  without a drop point now lands **to the right of the selected shape** (or
+  below it when there is no room), and otherwise cascades outward from the
+  middle instead of covering what is already on the board. Flowcharts and mind
+  maps grow in a readable direction without dragging every new shape first.
+  A shape dropped from the stencil still lands under the pointer.
+- **Connectors between close shapes take a short elbow instead of a loop.** The
+  orthogonal router now decides facing from the ports themselves rather than
+  their stubs, so two shapes a few pixels apart get a two-bend route through
+  the gap instead of a route that rose above both shapes, doubled back and came
+  down into the target. Vertical pairs get the same treatment. The core suite
+  covers the tight-gap case in both directions.
+
 ## 0.14.0
 
 - **Modular high-performance core (`js/core/`).**
