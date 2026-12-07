@@ -361,9 +361,24 @@ function normaliseViews(raw) {
     }));
 }
 
-// Comments are pins on the board or on one item. They travel in the board
-// document like views, so they sync, export with a board file and survive a
-// reload. Resolved comments keep their pin but read as a tick.
+// Comments are pins on the board or on one item, and they carry a thread of
+// replies so a review can be a conversation rather than a pile of notes. They
+// travel in the board document like views, so they sync, export with a board
+// file and survive a reload. Resolved comments keep their pin but read as a
+// tick.
+function normaliseReplies(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((r) => r && String(r.text || '').trim())
+    .slice(0, 50)
+    .map((r) => ({
+      id: typeof r.id === 'string' && r.id ? r.id : uid(),
+      text: String(r.text).slice(0, 500),
+      at: typeof r.at === 'string' ? r.at.slice(0, 40) : '',
+      by: typeof r.by === 'string' ? r.by.slice(0, 40) : '',
+    }));
+}
+
 function normaliseComments(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -377,6 +392,8 @@ function normaliseComments(raw) {
       text: String(c.text).slice(0, 500),
       resolved: Boolean(c.resolved),
       at: typeof c.at === 'string' ? c.at.slice(0, 40) : '',
+      by: typeof c.by === 'string' ? c.by.slice(0, 40) : '',
+      replies: normaliseReplies(c.replies),
       n: i + 1,
     }));
 }
@@ -1135,9 +1152,14 @@ function drawBoxes(b) {
         const item = itemById(el.dataset.id);
         if (item) beginLabelEdit(el, item);
       });
-      sheetWorld(layerOf(it)).boxes.appendChild(el);
+      // A frame is a background for what sits in it, so it goes behind the
+      // boxes that are already on the sheet.
+      const host = sheetWorld(layerOf(it)).boxes;
+      if (it.frame) host.prepend(el);
+      else host.appendChild(el);
       boxEls.set(it.id, el);
     }
+    el.classList.toggle('frame', Boolean(it.frame));
     el.style.width = `${it.w}px`;
     el.style.height = `${it.h}px`;
     const angle = Number(it.angle) || 0;
@@ -2879,7 +2901,7 @@ function startMove(e) {
   const carried = new Set();
   for (const it of b.items) {
     if (it.type !== 'box' || !ids.has(it.id)) continue;
-    const isHolder = Boolean((it.container || it.shape === 'swimlane') && it.holdInside !== false);
+    const isHolder = Boolean((it.container || it.shape === 'swimlane' || it.frame) && it.holdInside !== false);
     for (const child of b.items) {
       if (ids.has(child.id) || child.type === 'arrow' || child.type === 'stroke') continue;
       if (it.holdInside !== false && child.boxId === it.id) {
@@ -4218,7 +4240,9 @@ function drawComments(b) {
     pin.className = `comment-pin${c.resolved ? ' resolved' : ''}`;
     pin.dataset.comment = c.id;
     pin.textContent = c.resolved ? '✓' : String(i + 1);
-    pin.title = c.text;
+    const replies = (c.replies || []).length;
+    pin.title = `${c.by ? `${c.by}: ` : ''}${c.text}${replies ? ` · ${replies} ${replies === 1 ? 'reply' : 'replies'}` : ''}`;
+    if (replies) pin.classList.add('has-replies');
     pin.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     pin.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -4231,30 +4255,92 @@ function drawComments(b) {
 
 document.getElementById('stage').addEventListener('pointerdown', () => closeCommentPopover());
 
+function commentWhen(at) {
+  if (!at) return '';
+  const d = new Date(at);
+  if (Number.isNaN(d.getTime())) return '';
+  const today = new Date();
+  const sameDay = d.toDateString() === today.toDateString();
+  return sameDay
+    ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
+function commentMessage(text, by, at, lead) {
+  const wrap = document.createElement(lead ? 'article' : 'article');
+  wrap.className = `comment-msg${lead ? ' lead' : ''}`;
+  const who = document.createElement('span');
+  who.className = 'comment-by';
+  const when = commentWhen(at);
+  who.textContent = [by || 'someone', when].filter(Boolean).join(' · ');
+  const p = document.createElement('p');
+  p.textContent = text;
+  wrap.append(who, p);
+  return wrap;
+}
+
 function openCommentPopover(id) {
   const b = board();
   const c = (b.comments || []).find((x) => x.id === id);
   if (!c) return;
   closeCommentPopover();
   const el = document.createElement('div');
-  el.className = 'comment-pop';
+  el.className = `comment-pop${c.resolved ? ' resolved' : ''}`;
+  el.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+
   const meta = document.createElement('span');
   meta.className = 'comment-meta';
   const on = c.itemId ? itemById(c.itemId) : null;
   meta.textContent = on ? `on ${(on.label || on.text || 'an item').slice(0, 40)}` : 'on the board';
-  const text = document.createElement('p');
-  text.textContent = c.text;
+
+  const thread = document.createElement('div');
+  thread.className = 'comment-thread';
+  thread.append(commentMessage(c.text, c.by, c.at, true));
+  for (const r of c.replies || []) thread.append(commentMessage(r.text, r.by, r.at, false));
+
+  const form = document.createElement('form');
+  form.className = 'comment-reply';
+  const reply = document.createElement('textarea');
+  reply.rows = 2;
+  reply.placeholder = 'Reply…';
+  reply.setAttribute('aria-label', 'Reply to this comment');
+  const send = document.createElement('button');
+  send.type = 'submit';
+  send.textContent = 'Reply';
+  form.append(reply, send);
+  // A server sync can swap the board out from under an open popover, so every
+  // action looks its thread up again instead of trusting the captured record.
+  const live = () => (board().comments || []).find((x) => x.id === id) || c;
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const value = reply.value.trim();
+    if (!value) return;
+    const thread = live();
+    if (!thread) return;
+    pushUndo();
+    thread.replies = normaliseReplies([...(thread.replies || []), { id: uid(), text: value, at: new Date().toISOString(), by: authorName() }]);
+    // A reply is an answer, so the thread is live again.
+    thread.resolved = false;
+    save();
+    render();
+    openCommentPopover(id);
+    setStatus('Reply added.');
+  });
+
   const actions = document.createElement('div');
   actions.className = 'comment-actions';
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.textContent = c.resolved ? 'Reopen' : 'Resolve';
   toggle.addEventListener('click', () => {
+    const thread = live();
+    if (!thread) return;
     pushUndo();
-    c.resolved = !c.resolved;
+    thread.resolved = !thread.resolved;
     save();
     render();
     closeCommentPopover();
+    setStatus(thread.resolved ? 'Comment resolved.' : 'Comment reopened.');
   });
   const del = document.createElement('button');
   del.type = 'button';
@@ -4268,15 +4354,19 @@ function openCommentPopover(id) {
     setStatus('Comment deleted.');
   });
   actions.append(toggle, del);
-  el.append(meta, text, actions);
+  el.append(meta, thread, form, actions);
   document.body.appendChild(el);
+
   const pin = document.querySelector(`.comment-pin[data-comment="${id}"]`);
   const r = pin?.getBoundingClientRect();
-  const left = Math.min(window.innerWidth - 300, (r?.right ?? 200) + 10);
-  const top = Math.min(window.innerHeight - 170, (r?.top ?? 200) - 6);
+  const width = el.offsetWidth || 300;
+  const height = el.offsetHeight || 200;
+  const left = Math.min(window.innerWidth - width - 12, (r?.right ?? 200) + 10);
+  const top = Math.min(window.innerHeight - height - 12, (r?.top ?? 200) - 6);
   el.style.left = `${Math.max(10, left)}px`;
   el.style.top = `${Math.max(10, top)}px`;
   commentPop = el;
+  if (c.resolved) reply.focus();
 }
 
 // A pin lands on the selection when there is one, otherwise in the middle of
@@ -4306,16 +4396,102 @@ function addComment() {
   if (!value) return;
   pushUndo();
   b.comments = normaliseComments([...(b.comments || []), {
-    id: uid(), itemId, x, y, text: value, resolved: false, at: new Date().toISOString(),
+    id: uid(), itemId, x, y, text: value, resolved: false, at: new Date().toISOString(), by: authorName(), replies: [],
   }]);
   save();
   render();
   setStatus(`Comment ${b.comments.length} pinned${itemId ? ' to the selection' : ''} — click its number to read it.`);
 }
 
+// A frame is a titled box other things sit inside: created behind everything
+// else, and dragging it carries whatever is inside it (see startMove).
+function addFrame() {
+  const b = board();
+  const picked = [...selection].map(itemById).filter((it) => it && it.type !== 'arrow');
+  let box;
+  if (picked.length) {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const t of picked) {
+      minX = Math.min(minX, t.x);
+      minY = Math.min(minY, t.y);
+      maxX = Math.max(maxX, t.x + (t.w || 0));
+      maxY = Math.max(maxY, t.y + (t.h || 0));
+    }
+    const pad = 26;
+    const bar = 28;
+    box = {
+      x: Math.round(minX - pad),
+      y: Math.round(minY - pad - bar),
+      w: Math.round(maxX - minX + pad * 2),
+      h: Math.round(maxY - minY + pad * 2 + bar),
+    };
+  } else {
+    const stage = document.getElementById('stage').getBoundingClientRect();
+    const w = 420;
+    const h = 300;
+    box = {
+      x: Math.round((stage.width / 2 - b.view.x) / b.view.scale - w / 2),
+      y: Math.round((stage.height / 2 - b.view.y) / b.view.scale - h / 2),
+      w,
+      h,
+    };
+  }
+  const frame = {
+    id: uid(),
+    type: 'box',
+    frame: true,
+    label: 'Frame',
+    x: box.x,
+    y: box.y,
+    w: box.w,
+    h: box.h,
+    ink: '#2f2c26',
+    stroke: 'rgba(60, 56, 48, 0.34)',
+    fill: 'rgba(255, 253, 248, 0.62)',
+  };
+  if (activeLayer() !== 'base') {
+    frame.layer = activeLayer();
+    if (sheetOf(b, frame.layer)?.side === 'back') frame.side = 'back';
+  }
+  pushUndo();
+  b.items.unshift(frame);
+  boardIndex.onAdd(b, frame);
+  selection = new Set([frame.id]);
+  applySelection();
+  render();
+  save();
+  setStatus(picked.length
+    ? `Frame around ${picked.length} ${picked.length === 1 ? 'item' : 'items'} — drag it to move them together.`
+    : 'Frame added — drag its title bar to carry what you put inside.');
+}
+
 // ----------------------------------------------------------- version history
 
 const API_ROOT = new URL('api/', location.href);
+
+// The list is only useful if you can see what a save would put back, so the
+// server counts the difference against the live boards for each snapshot.
+function describeHistoryDiff(diff) {
+  if (!diff) return '';
+  const group = (add, remove, changed, one, many) => {
+    const marks = [];
+    if (add) marks.push(`+${add}`);
+    if (remove) marks.push(`−${remove}`);
+    if (changed) marks.push(`~${changed}`);
+    if (!marks.length) return '';
+    const total = (add || 0) + (remove || 0) + (changed || 0);
+    return `${marks.join(' ')} ${total === 1 ? one : many}`;
+  };
+  const parts = [
+    group(diff.add, diff.remove, diff.changed, 'shape', 'shapes'),
+    group(diff.commentsAdd, diff.commentsRemove, diff.commentsChanged, 'comment', 'comments'),
+    group(diff.boardsAdd, diff.boardsRemove, 0, 'board', 'boards'),
+  ].filter(Boolean);
+  return parts.length ? `restore: ${parts.join(' · ')}` : 'matches the board now';
+}
 
 async function openHistory() {
   let rows;
@@ -4333,7 +4509,7 @@ async function openHistory() {
   title.textContent = 'Version history';
   const hint = document.createElement('p');
   hint.className = 'history-hint';
-  hint.textContent = 'The server keeps the last 40 saves. Restoring one reloads the page with that state.';
+  hint.textContent = 'The server keeps the last 40 saves. The line under each one is what restoring it would change; restoring reloads the page with that state.';
   const list = document.createElement('div');
   list.className = 'history-list';
   if (!rows.length) {
@@ -4350,6 +4526,9 @@ async function openHistory() {
     const what = document.createElement('span');
     what.className = 'history-what';
     what.textContent = `rev ${row.rev} · ${(row.boards || []).map((b) => `${b.name} (${b.items})`).join(', ')}`;
+    const sub = document.createElement('span');
+    sub.className = 'history-diff';
+    sub.textContent = describeHistoryDiff(row.diff);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = 'Restore';
@@ -4369,7 +4548,10 @@ async function openHistory() {
         setStatus('That snapshot could not be restored.');
       }
     });
-    item.append(when, what, btn);
+    const main = document.createElement('div');
+    main.className = 'history-main';
+    main.append(what, sub);
+    item.append(when, main, btn);
     list.append(item);
   }
   const close = document.createElement('button');
@@ -7209,6 +7391,7 @@ $('#more').addEventListener('click', () => {
       { label: 'Add this view', hint: 'Saved camera', action: addView },
       { label: 'Present views', hint: 'Walk-through', action: startPresent },
       { label: 'Comment on selection…', hint: 'Pin a note', action: addComment },
+      { label: 'Frame the selection', hint: 'Titled container', action: addFrame },
       { label: 'Version history…', hint: 'Restore a save', action: openHistory },
     ],
     [

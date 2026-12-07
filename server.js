@@ -51,6 +51,46 @@ function loadSnapshots() {
 const NOTE_W = 190;
 const NOTE_H = 150;
 
+// What restoring a snapshot would change, counted against the live boards, so
+// the history list can preview a save instead of restoring blind.
+function historyDiff(snapBoards, nowBoards) {
+  const out = {
+    add: 0, remove: 0, changed: 0,
+    commentsAdd: 0, commentsRemove: 0, commentsChanged: 0,
+    boardsAdd: 0, boardsRemove: 0,
+  };
+  const snap = new Map((snapBoards || []).map((b) => [b.id, b]));
+  const now = new Map((nowBoards || []).map((b) => [b.id, b]));
+  const compareList = (before, after, add, remove, changed) => {
+    const a = new Map((before || []).map((x) => [x.id, x]));
+    const b = new Map((after || []).map((x) => [x.id, x]));
+    for (const [id, x] of a) {
+      const other = b.get(id);
+      if (!other) out[add] += 1;
+      else if (JSON.stringify(x) !== JSON.stringify(other)) out[changed] += 1;
+    }
+    for (const id of b.keys()) if (!a.has(id)) out[remove] += 1;
+  };
+  for (const [id, b] of snap) {
+    const other = now.get(id);
+    if (!other) {
+      out.boardsAdd += 1;
+      out.add += (b.items || []).length;
+      out.commentsAdd += (b.comments || []).length;
+      continue;
+    }
+    compareList(b.items, other.items, 'add', 'remove', 'changed');
+    compareList(b.comments, other.comments, 'commentsAdd', 'commentsRemove', 'commentsChanged');
+  }
+  for (const [id, b] of now) {
+    if (snap.has(id)) continue;
+    out.boardsRemove += 1;
+    out.remove += (b.items || []).length;
+    out.commentsRemove += (b.comments || []).length;
+  }
+  return out;
+}
+
 const TYPES = new Set(['note', 'text', 'box', 'image', 'stroke', 'arrow', 'trace']);
 const PALETTE = new Set([
   'yellow', 'pink', 'blue', 'green', 'orange', 'white', 'mint',
@@ -200,6 +240,9 @@ function normItem(raw, layerOverride) {
       if (raw.underline === true) it.underline = true;
       if (['left', 'center', 'right'].includes(raw.align)) it.align = raw.align;
       if (raw.container === true) it.container = true;
+      // A frame is a titled container: the title bar is drawn by the client and
+      // dragging the frame carries what sits inside it.
+      if (raw.frame === true) it.frame = true;
       if (BOX_MATERIALS.has(raw.material)) it.material = raw.material;
       // A picture can sit behind a shape's label, with the usual fit modes.
       if (typeof raw.img === 'string' && /^(data:image\/|https?:\/\/)/.test(raw.img)) {
@@ -316,6 +359,16 @@ function normComments(raw) {
       text: String(c.text).trim().slice(0, 500),
       resolved: c.resolved === true,
       at: typeof c.at === 'string' ? c.at.slice(0, 40) : '',
+      by: typeof c.by === 'string' ? c.by.slice(0, 40) : '',
+      replies: (Array.isArray(c.replies) ? c.replies : [])
+        .filter((r) => r && String(r.text || '').trim())
+        .slice(0, 50)
+        .map((r, j) => ({
+          id: typeof r.id === 'string' && r.id ? r.id.slice(0, 80) : `r${i + 1}-${j + 1}`,
+          text: String(r.text).trim().slice(0, 500),
+          at: typeof r.at === 'string' ? r.at.slice(0, 40) : '',
+          by: typeof r.by === 'string' ? r.by.slice(0, 40) : '',
+        })),
     }));
 }
 
@@ -617,6 +670,7 @@ async function api(req, res, url) {
         rev: s.rev,
         at: s.at,
         boards: s.boards.map((b) => ({ id: b.id, name: b.name, items: (b.items || []).length })),
+        diff: historyDiff(s.boards, state.boards),
       })),
     });
   }

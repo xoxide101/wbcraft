@@ -70,7 +70,7 @@ cases and `node test/real-visio.mjs` checks three real Visio files under
 | `sheets` | ordered list of `{ id, name, kind, shown? }`; `kind` is `board`, `tracing` or `film`; an item's `layer` is a sheet id. New boards default `shown` to `false` for paper and film (the three original ids are kept, and an old `{ tracing: { shown } }` object is migrated on load) |
 | `view` | `{ x, y, scale }` pan and zoom, clamped to `0.15–4` |
 | `views` | saved cameras for Present: `[{ id, name, x, y, scale }]`, up to 30, each scale clamped to `0.15–4` |
-| `comments` | pinned notes: `[{ id, itemId?, x, y, text, resolved, at }]`, up to 200, text 500 characters; `itemId` anchors the pin to an item, otherwise it sits at `x, y` on the board |
+| `comments` | pinned notes and their threads: `[{ id, itemId?, x, y, text, resolved, at, by, replies }]`, up to 200, text 500 characters; `itemId` anchors the pin to an item, otherwise it sits at `x, y`; `by` is the name that wrote it and `replies` is `[{ id, text, at, by }]`, up to 50 per comment |
 | `items` | the contents, in paint order |
 
 ## Items
@@ -98,6 +98,7 @@ hand-made range). `boxId` pins the note to a box, or `null`.
 { "id": "dec1", "type": "box", "shape": "decision", "label": "Is it clear?", "x": 80, "y": 620, "w": 200, "h": 110, "angle": 15, "fill": "#ffcb9a", "stroke": "#8a5a2b", "strokeWidth": 2.4, "ink": "#3b2f05" }
 { "id": "fc1", "type": "box", "shape": "process", "label": "Write it down", "color": "yellow", "x": 310, "y": 810, "w": 190, "h": 90 }
 { "id": "lane1", "type": "box", "container": true, "label": "Swimlane", "x": 40, "y": 100, "w": 600, "h": 260 }
+{ "id": "f1", "type": "box", "frame": true, "label": "Review", "x": 40, "y": 60, "w": 640, "h": 420 }
 { "id": "l1", "type": "arrow", "from": "n1", "to": "n2", "line": "straight", "ends": "both", "dash": "dashed", "width": 4.5 }
 { "id": "l2", "type": "arrow", "from": "n1", "to": "n2", "dash": "none", "label": "✓", "labelSize": 28 }   // connected, no line drawn
 { "id": "trace1", "type": "trace", "of": { "board": "b-1a2b3c", "item": "n4" }, "x": 900, "y": 260, "w": 190, "h": 150 }   // live view of another item   // shape: process decision terminator data document database hexagon circle cloud

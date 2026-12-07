@@ -3,6 +3,21 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.7.2.3
+
+- **Comment threads.** A pin is a conversation now: it shows who wrote it and
+  when, **Reply** adds to the thread and reopens a resolved one, and a pin with
+  replies wears a dot. Up to 50 replies per comment, each with its author.
+- **Version history previews the change.** Each save in the list says what
+  restoring it would do — `restore: +4 −2 shapes · ~1 comment` — counted against
+  the live boards, so you can tell a wrong drag from a good one before restoring.
+- **Frames.** *⋯ → Frame the selection* wraps what you have selected (or drops a
+  blank frame) in a titled container. The title sits in a bar across the top, the
+  frame stays behind what is inside it, and dragging the frame carries its
+  contents along.
+- Replies, comment authors and frames survive the server round trip, and
+  `GET /api/history` returns the `diff` it now uses for the preview.
+
 ## 0.7.2.2
 
 - **Comments.** *⋯ → Comment on selection…* pins a numbered note to the selection

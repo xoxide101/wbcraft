@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.7.2.2.
+changes; the current one is 0.7.2.3.
 
-Pin a version instead: [0.7.2.2](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.2.zip),
+Pin a version instead: [0.7.2.3](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.3.zip),
+[0.7.2.2](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.2.zip),
 [0.7.2.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.1.zip),
 [0.7.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.1.zip),
 [0.21.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.21.0.zip),
@@ -245,9 +246,13 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   views** hides the bars and walks through them with ← → (Esc leaves), and
   **Export PDF (A4 pages)** cuts the board into paper pages as one PDF.
 - **Comments and history.** **Comment on selection…** pins a numbered note you
-  can read, resolve into a tick or delete; **Version history…** lists the last 40
-  saves the server kept and puts one back. **Lay out shapes** only touches the
-  sheet you are drawing on, never the marks under the paper or on the film.
+  can read, reply to, resolve into a tick or delete — a pin is a small thread;
+  **Version history…** lists the last 40 saves the server kept, says what each one
+  would change, and puts one back. **Lay out shapes** only touches the sheet you
+  are drawing on, never the marks under the paper or on the film.
+- **Frames.** **Frame the selection** wraps what you picked in a titled
+  container: the title sits in a bar across the top, the frame stays behind what
+  is inside it, and dragging the frame carries its contents.
 - **Props that scale.** Resize a binder, spiral pad, tablet or a stack and its
   spine, rings, wire, bezel, glue band and label grow with it, in the board and
   in the SVG export.

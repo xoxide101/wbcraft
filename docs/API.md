@@ -117,7 +117,7 @@ Base URL: `http://localhost` (port 80). All bodies are JSON, all responses are J
 | PATCH | `/api/boards/:id/items/:itemId` | fields to change → `{ rev, item }` |
 | DELETE | `/api/boards/:id/items/:itemId` | `{ rev, item }` |
 | POST | `/api/boards/:id/clear` | empties the board |
-| GET | `/api/history` | `{ rev, snapshots: [{ rev, at, boards: [{ id, name, items }] }] }` — the last 40 saves |
+| GET | `/api/history` | `{ rev, snapshots: [{ rev, at, boards: [{ id, name, items }], diff }] }` — the last 40 saves, each with what restoring it would change against the live boards (`add`, `remove`, `changed`, `commentsAdd`, `commentsRemove`, `commentsChanged`, `boardsAdd`, `boardsRemove`) |
 | POST | `/api/history/restore` | `{ rev }` → puts the whole document back to that save, `{ rev, restored }` |
 
 `rev` is the document revision. Every write bumps it and pushes the new revision
