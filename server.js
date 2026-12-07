@@ -30,6 +30,24 @@ const DATA_FILE = process.env.WBCRAFT_DATA
   : path.join(ROOT, 'data', 'boards.json');
 const MAX_BODY = 16 * 1024 * 1024;
 const MAX_HISTORY = 40;
+
+// Rolling snapshots of whole states, so a wrong drag or a bad merge can be
+// undone after the fact, not just with Ctrl/Cmd+Z in the same browser. They sit
+// beside the data file so they survive a restart, and the newest 40 are kept.
+const HISTORY_FILE = `${DATA_FILE}.history.json`;
+const MAX_SNAPSHOTS = 40;
+let snapshots = [];
+
+function loadSnapshots() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(HISTORY_FILE, 'utf8'));
+    if (Array.isArray(raw?.snapshots)) {
+      snapshots = raw.snapshots.filter((s) => Number.isFinite(Number(s.rev)) && Array.isArray(s.boards));
+    }
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.warn('wbcraft: could not read', HISTORY_FILE, err.message);
+  }
+}
 const NOTE_W = 190;
 const NOTE_H = 150;
 
@@ -285,6 +303,22 @@ function normViews(raw) {
     }));
 }
 
+function normComments(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c) => c && Number.isFinite(Number(c.x)) && Number.isFinite(Number(c.y)) && String(c.text || '').trim())
+    .slice(0, 200)
+    .map((c, i) => ({
+      id: typeof c.id === 'string' && c.id ? c.id.slice(0, 80) : `c${i + 1}`,
+      itemId: typeof c.itemId === 'string' && c.itemId ? c.itemId.slice(0, 80) : null,
+      x: num(c.x, 0),
+      y: num(c.y, 0),
+      text: String(c.text).trim().slice(0, 500),
+      resolved: c.resolved === true,
+      at: typeof c.at === 'string' ? c.at.slice(0, 40) : '',
+    }));
+}
+
 function normBoard(raw) {
   const b = raw && typeof raw === 'object' ? raw : {};
   const sheets = normSheets(b.sheets);
@@ -293,6 +327,7 @@ function normBoard(raw) {
     name: str(b.name, 'Untitled board').slice(0, 120),
     surface: SURFACES.has(b.surface) ? b.surface : 'white',
     views: normViews(b.views),
+    comments: normComments(b.comments),
     sheets,
     sheet: sheets.some((s) => s.id === b.sheet) ? b.sheet : 'base',
     items: Array.isArray(b.items) ? b.items.map((it) => normItem(it, null)) : [],
@@ -326,6 +361,11 @@ async function flush() {
     const tmp = `${DATA_FILE}.${process.pid}.tmp`;
     await fs.promises.writeFile(tmp, JSON.stringify({ rev: state.rev, boards: state.boards }, null, 2));
     await fs.promises.rename(tmp, DATA_FILE);
+    if (snapshots.length) {
+      const histTmp = `${HISTORY_FILE}.${process.pid}.tmp`;
+      await fs.promises.writeFile(histTmp, JSON.stringify({ snapshots }));
+      await fs.promises.rename(histTmp, HISTORY_FILE);
+    }
   } catch (err) {
     console.error('wbcraft: could not save', DATA_FILE, err.message);
   }
@@ -345,6 +385,12 @@ function commit(boards) {
   state = { rev: state.rev + 1, boards };
   history.set(state.rev, clone(state));
   while (history.size > MAX_HISTORY) history.delete(history.keys().next().value);
+  // A snapshot is the whole state, so very large boards (big images) would
+  // multiply the disk use by forty; skip those rather than fill the volume.
+  if (JSON.stringify(boards).length < 4_000_000) {
+    snapshots.push({ rev: state.rev, at: new Date().toISOString(), boards: clone(boards) });
+    while (snapshots.length > MAX_SNAPSHOTS) snapshots.shift();
+  }
   persist();
   broadcast(state.rev);
   return state;
@@ -391,6 +437,7 @@ function mergeBoard(b0, b1, b2) {
   }
   if (b1.sheets && (!b0 || !same(b1.sheets, b0.sheets))) out.sheets = b1.sheets;
   if (b1.views && (!b0 || !same(b1.views, b0.views))) out.views = b1.views;
+  if (b1.comments && (!b0 || !same(b1.comments, b0.comments))) out.comments = b1.comments;
   out.items = mergeItems(b0?.items, b1.items || [], b2.items || []);
   return out;
 }
@@ -474,6 +521,7 @@ function boardSummary(b) {
     sheet: b.sheet,
     sheets: b.sheets,
     views: b.views.length,
+    comments: b.comments.length,
     items: b.items.length,
     notes: b.items.filter((i) => i.type === 'note').length,
     ink: b.items.filter((i) => i.type === 'stroke').length,
@@ -503,6 +551,8 @@ const API_MAP = {
     'POST /api/boards/:id/items': '{ items: [...] } or one item -> created items',
     'PATCH /api/boards/:id/items/:itemId': 'change fields on one item',
     'DELETE /api/boards/:id/items/:itemId': 'remove one item',
+    'GET /api/history': 'rolling snapshots of the last saves',
+    'POST /api/history/restore': '{ rev } -> put the server back to that save',
     'POST /api/boards/:id/clear': 'empty a board',
   },
   itemTypes: [...TYPES],
@@ -557,6 +607,28 @@ async function api(req, res, url) {
       return sendJson(res, 201, { rev: next.rev, board });
     }
     throw httpError(405, 'GET or POST /api/boards');
+  }
+
+  if (pathname === '/api/history') {
+    if (method !== 'GET') throw httpError(405, 'GET /api/history');
+    return sendJson(res, 200, {
+      rev: state.rev,
+      snapshots: snapshots.map((s) => ({
+        rev: s.rev,
+        at: s.at,
+        boards: s.boards.map((b) => ({ id: b.id, name: b.name, items: (b.items || []).length })),
+      })),
+    });
+  }
+
+  if (pathname === '/api/history/restore') {
+    if (method !== 'POST') throw httpError(405, 'POST /api/history/restore');
+    const body = await readBody(req);
+    const wanted = num(body.rev, -1);
+    const snap = snapshots.find((s) => s.rev === wanted);
+    if (!snap) throw httpError(404, `no snapshot at rev ${wanted}`);
+    const next = commit(snap.boards.map(normBoard));
+    return sendJson(res, 200, { rev: next.rev, restored: wanted });
   }
 
   const match = pathname.match(/^\/api\/boards\/([^/]+)(?:\/(items|clear)(?:\/([^/]+))?)?$/);
@@ -755,6 +827,7 @@ process.on('SIGTERM', async () => {
 });
 
 load();
+loadSnapshots();
 (async () => {
   for (const port of PORTS) await startOn(port);
   if (!servers.length) {

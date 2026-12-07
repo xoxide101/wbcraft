@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.7.2.1.
+changes; the current one is 0.7.2.2.
 
-Pin a version instead: [0.7.2.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.1.zip),
+Pin a version instead: [0.7.2.2](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.2.zip),
+[0.7.2.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.1.zip),
 [0.7.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.1.zip),
 [0.21.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.21.0.zip),
 [0.20.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.20.0.zip),
@@ -243,6 +244,10 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
 - **Present and PDF.** **Add this view** saves where you are looking, **Present
   views** hides the bars and walks through them with ← → (Esc leaves), and
   **Export PDF (A4 pages)** cuts the board into paper pages as one PDF.
+- **Comments and history.** **Comment on selection…** pins a numbered note you
+  can read, resolve into a tick or delete; **Version history…** lists the last 40
+  saves the server kept and puts one back. **Lay out shapes** only touches the
+  sheet you are drawing on, never the marks under the paper or on the film.
 - **Props that scale.** Resize a binder, spiral pad, tablet or a stack and its
   spine, rings, wire, bezel, glue band and label grow with it, in the board and
   in the SVG export.

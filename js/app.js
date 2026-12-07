@@ -361,6 +361,26 @@ function normaliseViews(raw) {
     }));
 }
 
+// Comments are pins on the board or on one item. They travel in the board
+// document like views, so they sync, export with a board file and survive a
+// reload. Resolved comments keep their pin but read as a tick.
+function normaliseComments(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((c) => c && Number.isFinite(Number(c.x)) && Number.isFinite(Number(c.y)) && String(c.text || '').trim())
+    .slice(0, 200)
+    .map((c, i) => ({
+      id: typeof c.id === 'string' && c.id ? c.id : uid(),
+      itemId: typeof c.itemId === 'string' && c.itemId ? c.itemId : null,
+      x: Number(c.x),
+      y: Number(c.y),
+      text: String(c.text).slice(0, 500),
+      resolved: Boolean(c.resolved),
+      at: typeof c.at === 'string' ? c.at.slice(0, 40) : '',
+      n: i + 1,
+    }));
+}
+
 function normaliseBoard(raw) {
   const b = raw || {};
   const sheets = normaliseSheets(b.sheets, b.overlay);
@@ -383,6 +403,7 @@ function normaliseBoard(raw) {
       fitted: Boolean(b.view?.fitted),
     },
     views: normaliseViews(b.views),
+    comments: normaliseComments(b.comments),
     sheet: sheets.some((s) => s.id === b.sheet) ? b.sheet : 'base',
     sheets,
     items,
@@ -853,6 +874,7 @@ function applyView() {
     }
   }
   zoomLabel.textContent = `${Math.round(b.view.scale * 100)}%`;
+  positionCommentPins();
   surfaceSelect.value = b.surface;
   const layer = activeLayer();
   document.body.dataset.sheet = layer;
@@ -886,6 +908,7 @@ function render() {
   drawTexts(b);
   drawInk(b);
   drawLinks(b);
+  drawComments(b);
   applyStackOrder(b);
   applyLayers();
   renderTabs();
@@ -4150,6 +4173,216 @@ function goToView(index) {
   return true;
 }
 
+// --------------------------------------------------------------- comments
+
+let commentLayerEl = null;
+let commentPop = null;
+
+// Pins live in a fixed overlay rather than inside the zoomed world, so a
+// comment stays the same readable size at 20% and at 400%. Their screen
+// position is recomputed from the camera whenever it moves.
+function commentLayer() {
+  if (!commentLayerEl) {
+    commentLayerEl = document.createElement('div');
+    commentLayerEl.className = 'comment-layer';
+    document.body.appendChild(commentLayerEl);
+  }
+  return commentLayerEl;
+}
+
+function positionCommentPins() {
+  if (!commentLayerEl) return;
+  const b = board();
+  if (!b) return;
+  const stage = document.getElementById('stage')?.getBoundingClientRect();
+  if (!stage) return;
+  for (const pin of commentLayerEl.children) {
+    const c = (b.comments || []).find((x) => x.id === pin.dataset.comment);
+    if (!c) continue;
+    pin.style.left = `${Math.round(stage.left + c.x * b.view.scale + b.view.x)}px`;
+    pin.style.top = `${Math.round(stage.top + c.y * b.view.scale + b.view.y)}px`;
+  }
+}
+
+function closeCommentPopover() {
+  commentPop?.remove();
+  commentPop = null;
+}
+
+function drawComments(b) {
+  const layer = commentLayer();
+  layer.innerHTML = '';
+  (b.comments || []).forEach((c, i) => {
+    const pin = document.createElement('button');
+    pin.type = 'button';
+    pin.className = `comment-pin${c.resolved ? ' resolved' : ''}`;
+    pin.dataset.comment = c.id;
+    pin.textContent = c.resolved ? '✓' : String(i + 1);
+    pin.title = c.text;
+    pin.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+    pin.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      openCommentPopover(c.id);
+    });
+    layer.appendChild(pin);
+  });
+  positionCommentPins();
+}
+
+document.getElementById('stage').addEventListener('pointerdown', () => closeCommentPopover());
+
+function openCommentPopover(id) {
+  const b = board();
+  const c = (b.comments || []).find((x) => x.id === id);
+  if (!c) return;
+  closeCommentPopover();
+  const el = document.createElement('div');
+  el.className = 'comment-pop';
+  const meta = document.createElement('span');
+  meta.className = 'comment-meta';
+  const on = c.itemId ? itemById(c.itemId) : null;
+  meta.textContent = on ? `on ${(on.label || on.text || 'an item').slice(0, 40)}` : 'on the board';
+  const text = document.createElement('p');
+  text.textContent = c.text;
+  const actions = document.createElement('div');
+  actions.className = 'comment-actions';
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.textContent = c.resolved ? 'Reopen' : 'Resolve';
+  toggle.addEventListener('click', () => {
+    pushUndo();
+    c.resolved = !c.resolved;
+    save();
+    render();
+    closeCommentPopover();
+  });
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.textContent = 'Delete';
+  del.addEventListener('click', () => {
+    pushUndo();
+    b.comments = (b.comments || []).filter((x) => x.id !== id);
+    save();
+    render();
+    closeCommentPopover();
+    setStatus('Comment deleted.');
+  });
+  actions.append(toggle, del);
+  el.append(meta, text, actions);
+  document.body.appendChild(el);
+  const pin = document.querySelector(`.comment-pin[data-comment="${id}"]`);
+  const r = pin?.getBoundingClientRect();
+  const left = Math.min(window.innerWidth - 300, (r?.right ?? 200) + 10);
+  const top = Math.min(window.innerHeight - 170, (r?.top ?? 200) - 6);
+  el.style.left = `${Math.max(10, left)}px`;
+  el.style.top = `${Math.max(10, top)}px`;
+  commentPop = el;
+}
+
+// A pin lands on the selection when there is one, otherwise in the middle of
+// what you are looking at.
+function addComment() {
+  const b = board();
+  const picked = [...selection].map(itemById).filter(Boolean);
+  let x = 0;
+  let y = 0;
+  let itemId = null;
+  if (picked.length) {
+    const bounds = contentBounds(new Set(picked.map((it) => it.id)), true);
+    if (bounds) {
+      x = bounds.x + bounds.w + 14;
+      y = bounds.y + Math.min(40, bounds.h / 2);
+      itemId = picked[0].id;
+    }
+  }
+  if (!itemId) {
+    const stage = document.getElementById('stage').getBoundingClientRect();
+    x = (stage.width / 2 - b.view.x) / b.view.scale;
+    y = (stage.height / 2 - b.view.y) / b.view.scale;
+  }
+  const answer = window.prompt('Comment — a question, a note for review:', '');
+  if (answer === null) return;
+  const value = answer.trim();
+  if (!value) return;
+  pushUndo();
+  b.comments = normaliseComments([...(b.comments || []), {
+    id: uid(), itemId, x, y, text: value, resolved: false, at: new Date().toISOString(),
+  }]);
+  save();
+  render();
+  setStatus(`Comment ${b.comments.length} pinned${itemId ? ' to the selection' : ''} — click its number to read it.`);
+}
+
+// ----------------------------------------------------------- version history
+
+const API_ROOT = new URL('api/', location.href);
+
+async function openHistory() {
+  let rows;
+  try {
+    const res = await fetch(new URL('history', API_ROOT), { cache: 'no-store' });
+    if (!res.ok) throw new Error(String(res.status));
+    rows = (await res.json()).snapshots || [];
+  } catch {
+    return setStatus('Version history needs the local server (node server.js) — with no server there is nothing to list.');
+  }
+  document.querySelector('.history-dialog')?.remove();
+  const dlg = document.createElement('dialog');
+  dlg.className = 'history-dialog';
+  const title = document.createElement('h3');
+  title.textContent = 'Version history';
+  const hint = document.createElement('p');
+  hint.className = 'history-hint';
+  hint.textContent = 'The server keeps the last 40 saves. Restoring one reloads the page with that state.';
+  const list = document.createElement('div');
+  list.className = 'history-list';
+  if (!rows.length) {
+    const none = document.createElement('p');
+    none.textContent = 'No snapshots yet — change something and reload.';
+    list.append(none);
+  }
+  for (const row of rows.slice().reverse()) {
+    const item = document.createElement('div');
+    item.className = 'history-row';
+    const when = document.createElement('span');
+    when.className = 'history-when';
+    when.textContent = row.at ? new Date(row.at).toLocaleString() : 'unknown';
+    const what = document.createElement('span');
+    what.className = 'history-what';
+    what.textContent = `rev ${row.rev} · ${(row.boards || []).map((b) => `${b.name} (${b.items})`).join(', ')}`;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'Restore';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const res = await fetch(new URL('history/restore', API_ROOT), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ rev: row.rev }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        sessionStorage.setItem('wbcraft-restored', String(row.rev));
+        location.reload();
+      } catch {
+        btn.disabled = false;
+        setStatus('That snapshot could not be restored.');
+      }
+    });
+    item.append(when, what, btn);
+    list.append(item);
+  }
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'history-close';
+  close.textContent = 'Close';
+  close.addEventListener('click', () => dlg.close());
+  dlg.append(title, hint, list, close);
+  document.body.appendChild(dlg);
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+}
+
 // 0 is off, otherwise the 1-based view on screen.
 let presenting = 0;
 let presentChipEl = null;
@@ -4217,12 +4450,16 @@ document.addEventListener('keydown', (event) => {
 // centred on where they already were so the picture does not jump away.
 function autoLayout(direction = 'TB') {
   const b = board();
-  const chosen = [...selection].map(itemById).filter((it) => it && it.type === 'box');
-  const pool = chosen.length >= 2 ? chosen : b.items.filter((it) => it.type === 'box');
-  if (pool.length < 2) return setStatus('Lay out needs two or more shapes — select some, or draw a flow first.');
+  // Only what is on the sheet being drawn on: laying out a flow must never
+  // shuffle the marks stored on the tracing paper or the film underneath.
+  const onSheet = (it) => layerOf(it) === b.sheet;
+  const chosen = [...selection].map(itemById).filter((it) => it && it.type === 'box' && onSheet(it));
+  const pool = chosen.length >= 2 ? chosen : b.items.filter((it) => it.type === 'box' && onSheet(it));
+  const sheetName = sheetOf(b, b.sheet)?.name || 'this sheet';
+  if (pool.length < 2) return setStatus(`Lay out needs two or more shapes on ${sheetName} — select some, or draw a flow first.`);
   const ids = new Set(pool.map((it) => it.id));
   const arrows = b.items
-    .filter((it) => it.type === 'arrow' && ids.has(it.from) && ids.has(it.to))
+    .filter((it) => it.type === 'arrow' && onSheet(it) && ids.has(it.from) && ids.has(it.to))
     .map((it) => ({ from: it.from, to: it.to }));
   const shapes = pool.map((it) => ({ id: it.id, w: it.w, h: it.h }));
   const pos = layoutLayered(shapes, arrows, { direction, gapX: 70, gapY: 96 });
@@ -4240,7 +4477,7 @@ function autoLayout(direction = 'TB') {
   }
   save();
   render();
-  setStatus(`Laid out ${pool.length} shapes ${direction === 'LR' ? 'left to right' : 'top down'} — Ctrl/Cmd+Z puts them back.`);
+  setStatus(`Laid out ${pool.length} shapes on ${sheetName} ${direction === 'LR' ? 'left to right' : 'top down'} — Ctrl/Cmd+Z puts them back.`);
 }
 
 // --------------------------------------------------------------- PDF export
@@ -5872,7 +6109,7 @@ function materialPaperSvg(it, holeColour) {
     const ringX = it.w * 0.078;
     const ringR = it.w * 0.025;
     bits.push(`<rect x="0" y="0" width="${round1(spine)}" height="${round1(it.h)}" fill="#1e2a42"/>`);
-    for (let y = it.h * 0.06; y < it.h - 4; y += it.h * 0.06) line(spine + it.w * 0.02, y, it.w, y, '#6ea5e1', 1, 0.3);
+    for (let y = it.h * 0.06; y < it.h - 4; y += it.h * 0.06) line(spine + it.w * 0.02, y, it.w, y, '#6ea5e1', 1, 0.45);
     for (const p of [0.11, 0.5, 0.89]) {
       const cy = round1(it.h * p);
       bits.push(`<circle cx="${round1(ringX)}" cy="${cy}" r="${round1(ringR)}" fill="none" stroke="#cfd4dc" stroke-width="${round1(ringR * 0.4)}"/>`);
@@ -5887,7 +6124,7 @@ function materialPaperSvg(it, holeColour) {
       bits.push(`<circle cx="${round1(wireX)}" cy="${round1(y)}" r="${round1(wireR)}" fill="none" stroke="#8b9099" stroke-width="${round1(wireR * 0.39)}"/>`);
       line(wireX - wireR, y - wireR * 0.9, wireX + wireR, y + wireR * 0.9, '#6d737e', Math.max(1, wireR * 0.3), 0.75);
     }
-    for (let y = it.h * 0.06; y < it.h - 4; y += it.h * 0.057) line(band + it.w * 0.013, y, it.w, y, '#6ea5e1', 1, 0.3);
+    for (let y = it.h * 0.06; y < it.h - 4; y += it.h * 0.057) line(band + it.w * 0.013, y, it.w, y, '#6ea5e1', 1, 0.45);
   } else if (it.material === 'tablet') {
     const frameR = it.w * 0.047;
     const bezelX = it.w * 0.026;
@@ -6971,6 +7208,8 @@ $('#more').addEventListener('click', () => {
     [
       { label: 'Add this view', hint: 'Saved camera', action: addView },
       { label: 'Present views', hint: 'Walk-through', action: startPresent },
+      { label: 'Comment on selection…', hint: 'Pin a note', action: addComment },
+      { label: 'Version history…', hint: 'Restore a save', action: openHistory },
     ],
     [
       { label: 'Export PDF (A4 pages)', action: exportPdf },

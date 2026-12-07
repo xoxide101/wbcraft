@@ -2253,7 +2253,7 @@ body[data-surface="cork"] .box[data-material="punched3"]::before {
 .box[data-material="binder"] {
   background:
     linear-gradient(90deg, #1e2a42 0 30px, rgba(30, 42, 66, 0.22) 30px 34px, transparent 34px),
-    repeating-linear-gradient(180deg, #fffdf8 0 23px, rgba(110, 165, 225, 0.3) 23px 24px);
+    repeating-linear-gradient(180deg, #fffdf8 0 23px, rgba(110, 165, 225, 0.45) 23px 24px);
   border: 1px solid rgba(60, 56, 48, 0.3);
   border-radius: 4px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
@@ -2277,7 +2277,7 @@ body[data-surface="cork"] .box[data-material="punched3"]::before {
 .box[data-material="spiralNotebook"] {
   background:
     linear-gradient(90deg, rgba(120, 126, 138, 0.16) 0 34px, rgba(60, 56, 48, 0.12) 34px 35px, transparent 35px),
-    repeating-linear-gradient(180deg, #fffdf8 0 23px, rgba(110, 165, 225, 0.3) 23px 24px);
+    repeating-linear-gradient(180deg, #fffdf8 0 23px, rgba(110, 165, 225, 0.45) 23px 24px);
   border: 1px solid rgba(60, 56, 48, 0.28);
   border-radius: 4px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
@@ -3171,25 +3171,27 @@ body[data-surface="black"] .box.flow.container .box-label {
   content: '';
   position: absolute;
   inset: 0;
+  width: auto;
+  height: auto;
   z-index: -1;
   pointer-events: none;
   background:
     linear-gradient(90deg, #1e2a42 0 9.4cqw, rgba(30, 42, 66, 0.22) 9.4cqw 10.6cqw, transparent 10.6cqw),
-    repeating-linear-gradient(180deg, #fffdf8 0 5.75cqh, rgba(110, 165, 225, 0.3) 5.75cqh 6cqh);
+    repeating-linear-gradient(180deg, #fffdf8 0 5.75cqh, rgba(110, 165, 225, 0.45) 5.75cqh 6cqh);
 }
 .box[data-material="binder"]::after {
   content: '';
   position: absolute;
-  left: 3.8cqw;
+  left: 0;
   top: 0;
   bottom: 0;
-  width: 8.1cqw;
+  width: 14cqw; /* wide enough for the rings to close: 4.3 + 7 + 2.7 = 14 */
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 0 11% / 7cqw 7cqw no-repeat,
-    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 0 50% / 7cqw 7cqw no-repeat,
-    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 0 89% / 7cqw 7cqw no-repeat;
+    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 4.3cqw 11% / 7cqw 7cqw no-repeat,
+    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 4.3cqw 50% / 7cqw 7cqw no-repeat,
+    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 4.3cqw 89% / 7cqw 7cqw no-repeat;
 }
 
 .box[data-material="spiralNotebook"] {
@@ -3200,11 +3202,13 @@ body[data-surface="black"] .box.flow.container .box-label {
   content: '';
   position: absolute;
   inset: 0;
+  width: auto;
+  height: auto;
   z-index: -1;
   pointer-events: none;
   background:
     linear-gradient(90deg, rgba(120, 126, 138, 0.16) 0 10.6cqw, rgba(60, 56, 48, 0.12) 10.6cqw 10.9cqw, transparent 10.9cqw),
-    repeating-linear-gradient(180deg, #fffdf8 0 5.45cqh, rgba(110, 165, 225, 0.3) 5.45cqh 5.7cqh);
+    repeating-linear-gradient(180deg, #fffdf8 0 5.45cqh, rgba(110, 165, 225, 0.45) 5.45cqh 5.7cqh);
 }
 .box[data-material="spiralNotebook"]::after {
   content: '';
@@ -3228,6 +3232,8 @@ body[data-surface="black"] .box.flow.container .box-label {
   content: '';
   position: absolute;
   inset: 0;
+  width: auto;
+  height: auto;
   z-index: -1;
   pointer-events: none;
   border-radius: inherit;
@@ -3256,6 +3262,8 @@ body[data-surface="black"] .box.flow.container .box-label {
   content: '';
   position: absolute;
   inset: 0;
+  width: auto;
+  height: auto;
   z-index: -1;
   pointer-events: none;
   box-shadow:
@@ -3270,6 +3278,8 @@ body[data-surface="black"] .box.flow.container .box-label {
   content: '';
   position: absolute;
   inset: 0;
+  width: auto;
+  height: auto;
   z-index: -1;
   pointer-events: none;
   background: linear-gradient(180deg, #e7e3d9 0 3.5cqh, rgba(60, 56, 48, 0.2) 3.5cqh 3.6cqh, transparent 3.6cqh);
@@ -3284,6 +3294,8 @@ body[data-surface="black"] .box.flow.container .box-label {
   content: '';
   position: absolute;
   inset: 0;
+  width: auto;
+  height: auto;
   z-index: -1;
   pointer-events: none;
   background:
@@ -3370,3 +3382,119 @@ body.presenting .fc-stencil-dock { display: none !important; }
   background: linear-gradient(180deg, #f6e1b4, #e5c37a);
   border: 1.5px solid #b7893b;
 }
+
+/* -------------------------------------------------------------- comments */
+
+/* Pins sit in a fixed overlay at screen size, so a comment is as readable at
+   20% zoom as at 400%; only their position is derived from the board. */
+.comment-layer {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  pointer-events: none;
+  z-index: 45;
+}
+
+.comment-pin {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -4px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 3px;
+  background: #d9542b;
+  color: #fff;
+  font: 700 12.5px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.comment-pin.resolved { background: #2f7a3e; }
+
+.comment-pop {
+  position: fixed;
+  z-index: 60;
+  width: 272px;
+  padding: 10px 12px 11px;
+  border: 1px solid rgba(60, 56, 48, 0.18);
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #23262d;
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.26);
+}
+
+.comment-meta {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #8a8272;
+}
+
+.comment-pop p { margin: 6px 0 10px; white-space: pre-wrap; }
+
+.comment-actions { display: flex; gap: 8px; }
+
+.comment-actions button,
+.history-row button,
+.history-close {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border: 1px solid rgba(60, 56, 48, 0.25);
+  border-radius: 7px;
+  background: #fff;
+  color: #23262d;
+  cursor: pointer;
+}
+
+body.presenting .comment-layer { display: none; }
+
+/* -------------------------------------------------------- version history */
+
+.history-dialog {
+  width: min(580px, 92vw);
+  padding: 16px 18px 14px;
+  border: none;
+  border-radius: 12px;
+  background: #fffdf8;
+  color: #23262d;
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
+}
+
+.history-dialog::backdrop { background: rgba(20, 18, 14, 0.38); }
+.history-dialog h3 { margin: 0 0 4px; font-size: 17px; }
+.history-hint { margin: 0 0 10px; color: #6b6456; font-size: 12.5px; }
+
+.history-list {
+  display: grid;
+  gap: 6px;
+  max-height: 54vh;
+  overflow: auto;
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: 150px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(60, 56, 48, 0.05);
+}
+
+.history-when { font-size: 12px; color: #4a4438; }
+.history-what {
+  font-size: 12px;
+  color: #6b6456;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-close { margin-top: 12px; }

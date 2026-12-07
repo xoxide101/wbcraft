@@ -3,6 +3,28 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.7.2.2
+
+- **Comments.** *⋯ → Comment on selection…* pins a numbered note to the selection
+  (or to the middle of the view when nothing is selected). Click a pin to read
+  it, **Resolve** it — the pin turns into a tick — or **Delete** it. Pins stay
+  screen-sized at every zoom, and they live in the board document, so they sync
+  and travel in a saved board file like the rest of it.
+- **Version history.** The server keeps the last 40 saves beside the data file
+  (`data/boards.json.history.json`) and *⋯ → Version history…* lists them with
+  their time and board counts; **Restore** reloads the page on that save.
+  `GET /api/history` and `POST /api/history/restore { rev }` expose the same.
+- **Lay out shapes is scoped to the sheet.** It only ranks and moves shapes on
+  the sheet you are drawing on, and only follows links on that sheet, so the
+  marks under the tracing paper and on the film are never shuffled by tidying a
+  flow.
+- **Readable ruled paper.** The binder and spiral notebook pages draw their rules
+  a little stronger, on the board and in the SVG export.
+- **Materials keep their proportions.** The page, ring and glue layers of the
+  binder, spiral notebook, tablet and pad now size themselves from the item
+  instead of a fixed sliver, so the rings close, the ruled page is there and the
+  glue band keeps its depth when a prop is resized.
+
 ## 0.7.2.1
 
 - **Templates.** *⋯ → Start from …* opens one of six starter boards: **Flowchart**,

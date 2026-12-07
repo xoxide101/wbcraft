@@ -70,6 +70,7 @@ cases and `node test/real-visio.mjs` checks three real Visio files under
 | `sheets` | ordered list of `{ id, name, kind, shown? }`; `kind` is `board`, `tracing` or `film`; an item's `layer` is a sheet id. New boards default `shown` to `false` for paper and film (the three original ids are kept, and an old `{ tracing: { shown } }` object is migrated on load) |
 | `view` | `{ x, y, scale }` pan and zoom, clamped to `0.15–4` |
 | `views` | saved cameras for Present: `[{ id, name, x, y, scale }]`, up to 30, each scale clamped to `0.15–4` |
+| `comments` | pinned notes: `[{ id, itemId?, x, y, text, resolved, at }]`, up to 200, text 500 characters; `itemId` anchors the pin to an item, otherwise it sits at `x, y` on the board |
 | `items` | the contents, in paint order |
 
 ## Items
