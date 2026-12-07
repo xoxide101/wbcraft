@@ -2287,6 +2287,14 @@ function dialogRich() {
   return editTarget && editTarget.type === 'box' && editDialog.open ? editRich : null;
 }
 
+function selectRichAll(el) {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
 function syncDialogRte() {
   if (!dialogRich()) return;
   const state = selectionStyle(editRich);
@@ -2303,7 +2311,11 @@ function selectRteInk(colour) {
   }
   editDialog.dataset.ink = colour;
   const rich = dialogRich();
-  if (rich) formatSelection(rich, 'ink', colour);
+  if (rich) {
+    // A bare caret means the whole label, as it did before rich text.
+    if (!selectionInside(rich)) selectRichAll(rich);
+    formatSelection(rich, 'ink', colour);
+  }
 }
 
 function buildRteInks(item) {
@@ -5999,6 +6011,7 @@ for (const id of ['#rte-bold', '#rte-italic', '#rte-underline']) {
   $(id).addEventListener('click', () => {
     const btn = $(id);
     if (dialogRich()) {
+      if (!selectionInside(editRich)) selectRichAll(editRich);
       formatSelection(editRich, id.slice(5));
       syncDialogRte();
       return;
