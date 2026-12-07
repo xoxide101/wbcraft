@@ -6658,47 +6658,69 @@ window.addEventListener('pointercancel', (e) => {
   if (pointers.size < 2) endPinch();
 }, true);
 
-// The middle button is the hand tool. Panning runs on plain mouse events so a
-// browser that starts its own autoscroll (or stops sending pointer events for
-// the middle button) cannot take the gesture away, and so a press that lands on
-// a note, a label or contenteditable text still pans.
+// The middle button is the hand tool. The gesture runs on pointer events with
+// capture, not mouse events: Windows browsers answer a middle press inside a
+// scrollable page with their own autoscroll pan, and once that press is
+// cancelled the plain mousemove stream can stop arriving altogether —
+// pointermove keeps coming either way, and capture keeps the drag when the
+// cursor leaves the board. Blocking the press's default keeps the autoscroll
+// arrows, middle-click paste and the compat mouse events away.
 let middlePan = null;
 
+function middlePanZone(target) {
+  const el = target instanceof Element ? target : null;
+  if (!el) return null;
+  // Floating panels over the board keep the button for themselves.
+  if (el.closest('dialog, #menu, #fc-stencil-dock, #fc-edge-sliders, #fc-layers-pop, #fc-adjust-pop')) return null;
+  return el.closest('#stage');
+}
+
 function moveMiddlePan(e) {
-  if (!middlePan) return;
+  if (!middlePan || e.pointerId !== middlePan.pointerId) return;
   const b = board();
   if (!b) return;
   b.view.x = middlePan.viewX + (e.clientX - middlePan.startX);
   b.view.y = middlePan.viewY + (e.clientY - middlePan.startY);
+  middlePan.moved = true;
   applyView();
   e.preventDefault();
 }
 
 function endMiddlePan(e) {
   if (!middlePan) return;
+  if (e && e.pointerId !== undefined && e.pointerId !== middlePan.pointerId) return;
+  const { pointerId, moved } = middlePan;
   middlePan = null;
   document.body.classList.remove('panning');
-  save();
-  if (e) e.preventDefault();
+  try {
+    if (stage.hasPointerCapture(pointerId)) stage.releasePointerCapture(pointerId);
+  } catch { /* the capture is already gone */ }
+  if (moved) save();
+  if (e && e.cancelable) e.preventDefault();
 }
 
-document.addEventListener('mousedown', (e) => {
+// Capture on the stage, so a press that lands on a note, a label or editable
+// text still pans, and the item never starts a drag of its own.
+stage.addEventListener('pointerdown', (e) => {
   if (e.button !== 1 || middlePan || drag) return;
-  const target = e.target instanceof Element ? e.target : null;
-  if (!target || !target.closest('#stage') || target.closest('dialog, #menu')) return;
+  if (!middlePanZone(e.target)) return;
   const b = board();
   if (!b) return;
-  middlePan = { startX: e.clientX, startY: e.clientY, viewX: b.view.x, viewY: b.view.y };
-  document.body.classList.add('panning');
   e.preventDefault();
+  middlePan = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, viewX: b.view.x, viewY: b.view.y, moved: false };
+  document.body.classList.add('panning');
+  try { stage.setPointerCapture(e.pointerId); } catch { /* no capture available */ }
 }, true);
-window.addEventListener('mousemove', moveMiddlePan, true);
-window.addEventListener('mouseup', endMiddlePan, true);
+window.addEventListener('pointermove', moveMiddlePan, true);
+window.addEventListener('pointerup', endMiddlePan, true);
+window.addEventListener('pointercancel', endMiddlePan, true);
 window.addEventListener('blur', () => endMiddlePan(null));
 
-stage.addEventListener('mousedown', (e) => {
+// Belt and braces for engines that still dispatch a compatibility mousedown (or
+// an auxclick) after the middle press: none of them may run a default action.
+document.addEventListener('mousedown', (e) => {
   if (e.button === 1) e.preventDefault();
-});
+}, true);
 stage.addEventListener('auxclick', (e) => {
   if (e.button === 1) e.preventDefault();
 });

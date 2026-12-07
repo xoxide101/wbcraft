@@ -3,6 +3,15 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.19.1
+
+- **Middle-button panning works on Windows again.** The press now runs on
+  pointer events with pointer capture instead of mouse events, so a browser that
+  answers the middle press with its own autoscroll pan and then stops sending
+  mousemove still pans the board. The gesture keeps going when the cursor leaves
+  the board and comes back, and the autoscroll arrows and middle-click paste
+  never appear.
+
 ## 0.19.0
 
 - **Papers start off.** New boards and the sample open with the tracing paper
