@@ -3143,3 +3143,207 @@ body[data-surface="black"] .box.flow.container .box-label {
   opacity: 0.72 !important;
   pointer-events: none !important;
 }
+
+/* --------------------------------------------------------------------------
+   Props that scale with their item
+   --------------------------------------------------------------------------
+   The notebook and prop looks were drawn in fixed pixels tuned for the default
+   sizes, so a binder dragged out to 700×900 kept a 30px spine and an 11px
+   tablet bezel. These rules redraw the same looks in container units: the box
+   is a size container, and cqw/cqh are 1% of its own width and height. The
+   painted layers live on ::before / ::after (a descendant, which is what a
+   container unit measures) with z-index -1 so the tape label and any notes stay
+   on top. Browsers without container queries ignore the invalid lengths and
+   keep the fixed-pixel version above.
+   -------------------------------------------------------------------------- */
+.box[data-material="binder"],
+.box[data-material="spiralNotebook"],
+.box[data-material="tablet"],
+.box[data-material="paperStack"],
+.box[data-material="notepadStack"],
+.box[data-material="binderStack"] { container-type: size; }
+
+.box[data-material="binder"] {
+  background: #fffdf8;
+  border-radius: 4px;
+}
+.box[data-material="binder"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, #1e2a42 0 9.4cqw, rgba(30, 42, 66, 0.22) 9.4cqw 10.6cqw, transparent 10.6cqw),
+    repeating-linear-gradient(180deg, #fffdf8 0 5.75cqh, rgba(110, 165, 225, 0.3) 5.75cqh 6cqh);
+}
+.box[data-material="binder"]::after {
+  content: '';
+  position: absolute;
+  left: 3.8cqw;
+  top: 0;
+  bottom: 0;
+  width: 8.1cqw;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 0 11% / 7cqw 7cqw no-repeat,
+    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 0 50% / 7cqw 7cqw no-repeat,
+    radial-gradient(circle closest-side at 50% 50%, transparent 0 76%, #d7dbe2 76% 88%, #6f7686 88% 96%, transparent 96%) 0 89% / 7cqw 7cqw no-repeat;
+}
+
+.box[data-material="spiralNotebook"] {
+  background: #fffdf8;
+  border-radius: 4px;
+}
+.box[data-material="spiralNotebook"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(120, 126, 138, 0.16) 0 10.6cqw, rgba(60, 56, 48, 0.12) 10.6cqw 10.9cqw, transparent 10.9cqw),
+    repeating-linear-gradient(180deg, #fffdf8 0 5.45cqh, rgba(110, 165, 225, 0.3) 5.45cqh 5.7cqh);
+}
+.box[data-material="spiralNotebook"]::after {
+  content: '';
+  position: absolute;
+  left: 1.2cqw;
+  top: 1cqh;
+  bottom: 1cqh;
+  width: 8.1cqw;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle closest-side at 50% 50%, transparent 0 58%, #b7bcc5 58% 84%, #5b616d 84% 100%, transparent 100%) 0 0 / 8.1cqw 5.7cqh repeat-y,
+    linear-gradient(118deg, transparent 0 44%, #7d848f 44% 53%, transparent 53%) 0 0 / 8.1cqw 5.7cqh repeat-y;
+}
+
+.box[data-material="tablet"] {
+  background: #16181d;
+  border-radius: 18px;
+}
+.box[data-material="tablet"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 50% 2.1cqh, #4d545f 0 0.6cqw, transparent 0.78cqw),
+    linear-gradient(160deg, #23252b, #121317 55%, #1d1f25);
+}
+.box[data-material="tablet"]::after {
+  content: '';
+  position: absolute;
+  top: 4.6cqh;
+  right: 2.6cqw;
+  bottom: 4.6cqh;
+  left: 2.6cqw;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: max(6px, 2.9cqw);
+  background: linear-gradient(180deg, #ffffff, #f4f6fa);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+
+.box[data-material="paperStack"] {
+  background: #fffdf8;
+}
+.box[data-material="paperStack"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  box-shadow:
+    0.95cqw 0.95cqw 0 -1px #fbfaf5, 0.95cqw 0.95cqw 0 0 rgba(60, 56, 48, 0.2),
+    2.2cqw 2.2cqw 0 -1px #fbfaf5, 2.2cqw 2.2cqw 0 0 rgba(60, 56, 48, 0.16);
+}
+
+.box[data-material="notepadStack"] {
+  background: #ffffff;
+}
+.box[data-material="notepadStack"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, #e7e3d9 0 3.5cqh, rgba(60, 56, 48, 0.2) 3.5cqh 3.6cqh, transparent 3.6cqh);
+  box-shadow:
+    1.3cqw 1.3cqw 0 -1px #f7f6f2, 1.3cqw 1.3cqw 0 0 rgba(60, 56, 48, 0.16);
+}
+
+.box[data-material="binderStack"] {
+  background: #1e2b44;
+}
+.box[data-material="binderStack"]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(180deg,
+      #2a3a58 0 1.1cqh, #1e2b44 1.1cqh 9.4cqh,
+      #39566f 9.4cqh 10.5cqh, #2b4257 10.5cqh 18.8cqh,
+      #4a3b5e 18.8cqh 19.9cqh, #352a45 19.9cqh 28.3cqh);
+}
+
+/* The tape label keeps its proportion of the prop, and its type grows too. */
+.box[data-material="binder"] .box-label,
+.box[data-material="spiralNotebook"] .box-label {
+  left: 14.4cqw;
+  top: 2cqh;
+  font-size: clamp(11px, 4.2cqw, 22px);
+}
+.box[data-material="tablet"] .box-label {
+  left: 7cqw;
+  top: 10.8cqh;
+  font-size: clamp(11px, 3.95cqw, 22px);
+}
+.box[data-material="paperStack"] .box-label {
+  left: 6.7cqw;
+  top: 2.6cqh;
+  font-size: clamp(11px, 4.5cqw, 22px);
+}
+.box[data-material="notepadStack"] .box-label {
+  left: 6.4cqw;
+  top: 6.5cqh;
+  font-size: clamp(11px, 4.8cqw, 22px);
+}
+.box[data-material="binderStack"] .box-label {
+  left: 6.7cqw;
+  top: 2.2cqh;
+  font-size: clamp(11px, 4.5cqw, 22px);
+}
+
+/* ------------------------------------------------------------- presentation */
+
+/* Present leaves just the board: no bars, no shelf, no status line. */
+body.presenting .topbar,
+body.presenting .statusbar,
+body.presenting .fc-stencil-dock { display: none !important; }
+
+.present-chip {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 70;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: rgba(24, 26, 31, 0.88);
+  color: #f6f5f2;
+  font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif;
+  letter-spacing: 0.01em;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: calc(100vw - 40px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -12,6 +12,9 @@ import {
 } from './vendor/wasm-sketch.js?v=1';
 import { startSync } from './sync.js?v=3';
 import { sampleBoard } from './samples.js?v=9';
+import { TEMPLATES, templateById, templateBoard } from './templates.js?v=1';
+import { layoutLayered, layoutBounds } from './core/layout.js?v=1';
+import { imagesToPdf, a4PagePx } from './core/pdf.js?v=1';
 import { installCommands } from './commands.js?v=23';
 import { parseVisio } from './visio.js?v=2';
 import { BoardIndex } from './core/index.js?v=1';
@@ -342,6 +345,22 @@ function escapeHtml(text) {
 
 // ------------------------------------------------------------------ storage
 
+// Saved cameras: where the board was scrolled and how far in. They ride in the
+// board document, so they sync and export with everything else.
+function normaliseViews(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v) => v && Number.isFinite(Number(v.x)) && Number.isFinite(Number(v.y)))
+    .slice(0, 30)
+    .map((v, i) => ({
+      id: typeof v.id === 'string' && v.id ? v.id : uid(),
+      name: String(v.name || `View ${i + 1}`).slice(0, 60),
+      x: Number(v.x),
+      y: Number(v.y),
+      scale: clamp(Number(v.scale) || 1, 0.15, 4),
+    }));
+}
+
 function normaliseBoard(raw) {
   const b = raw || {};
   const sheets = normaliseSheets(b.sheets, b.overlay);
@@ -363,6 +382,7 @@ function normaliseBoard(raw) {
       scale: clamp(Number(b.view?.scale) || 1, 0.15, 4),
       fitted: Boolean(b.view?.fitted),
     },
+    views: normaliseViews(b.views),
     sheet: sheets.some((s) => s.id === b.sheet) ? b.sheet : 'base',
     sheets,
     items,
@@ -4086,6 +4106,194 @@ function loadSample() {
   setStatus('Sample loaded — tracing paper and clear film are off; switch them on under the board when you need them.');
 }
 
+// ---------------------------------------------------------------- templates
+
+// A template is a finished little board: load it as a new board, fit it, done.
+function loadTemplate(id) {
+  const meta = templateById(id);
+  if (!meta) return setStatus('That template is missing.');
+  const boardDoc = normaliseBoard({ ...templateBoard(id), id: uid(), name: meta.name });
+  for (const sheet of boardDoc.sheets) if (sheet.kind !== 'board') sheet.shown = false;
+  boardDoc.sheet = 'base';
+  state.boards.push(boardDoc);
+  state.active = state.boards.length - 1;
+  selection.clear();
+  save();
+  render();
+  fitView();
+  setStatus(`Template “${meta.name}” loaded — ${boardDoc.items.length} items.`);
+}
+
+// ------------------------------------------------------- views & presentation
+
+function addView() {
+  const b = board();
+  pushUndo();
+  b.views = normaliseViews([...(b.views || []), {
+    id: uid(),
+    name: `View ${(b.views || []).length + 1}`,
+    x: b.view.x,
+    y: b.view.y,
+    scale: b.view.scale,
+  }]);
+  save();
+  setStatus(`Saved view ${b.views.length} at ${Math.round(b.view.scale * 100)}%.`);
+}
+
+function goToView(index) {
+  const b = board();
+  const v = (b.views || [])[index];
+  if (!v) return false;
+  b.view = { x: v.x, y: v.y, scale: v.scale, fitted: false };
+  applyView();
+  save();
+  return true;
+}
+
+// 0 is off, otherwise the 1-based view on screen.
+let presenting = 0;
+let presentChipEl = null;
+
+function showPresentChip() {
+  const b = board();
+  if (!presenting || !b.views?.[presenting - 1]) return;
+  if (!presentChipEl) {
+    presentChipEl = document.createElement('div');
+    presentChipEl.className = 'present-chip';
+    document.body.appendChild(presentChipEl);
+  }
+  presentChipEl.textContent = `${presenting} / ${b.views.length} · ${b.views[presenting - 1].name}  —  ← → step · Esc leaves`;
+}
+
+function startPresent() {
+  const b = board();
+  if (!(b.views || []).length) {
+    return setStatus('Present plays saved views: pan or zoom to a spot, then use ⋯ → Add this view.');
+  }
+  document.body.classList.add('presenting');
+  presenting = 1;
+  goToView(0);
+  showPresentChip();
+}
+
+function stopPresent() {
+  presenting = 0;
+  document.body.classList.remove('presenting');
+  presentChipEl?.remove();
+  presentChipEl = null;
+  applyView();
+}
+
+function stepPresent(delta) {
+  const b = board();
+  const n = (b.views || []).length;
+  if (!presenting || !n) return;
+  presenting = ((presenting - 1 + delta) % n + n) % n + 1;
+  goToView(presenting - 1);
+  showPresentChip();
+}
+
+// Capture phase: while presenting, the board's own shortcuts stay out of it.
+document.addEventListener('keydown', (event) => {
+  if (!presenting) return;
+  const key = event.key;
+  if (key === 'Escape' || key === 'q') {
+    event.preventDefault();
+    event.stopPropagation();
+    stopPresent();
+    return;
+  }
+  const forward = ['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(key);
+  const back = ['ArrowLeft', 'ArrowUp', 'PageUp'].includes(key);
+  if (!forward && !back) return;
+  event.preventDefault();
+  event.stopPropagation();
+  stepPresent(forward ? 1 : -1);
+}, true);
+
+// ------------------------------------------------------------ auto-layout
+
+// Layered flow layout for the selected shapes (or every shape on the board),
+// centred on where they already were so the picture does not jump away.
+function autoLayout(direction = 'TB') {
+  const b = board();
+  const chosen = [...selection].map(itemById).filter((it) => it && it.type === 'box');
+  const pool = chosen.length >= 2 ? chosen : b.items.filter((it) => it.type === 'box');
+  if (pool.length < 2) return setStatus('Lay out needs two or more shapes — select some, or draw a flow first.');
+  const ids = new Set(pool.map((it) => it.id));
+  const arrows = b.items
+    .filter((it) => it.type === 'arrow' && ids.has(it.from) && ids.has(it.to))
+    .map((it) => ({ from: it.from, to: it.to }));
+  const shapes = pool.map((it) => ({ id: it.id, w: it.w, h: it.h }));
+  const pos = layoutLayered(shapes, arrows, { direction, gapX: 70, gapY: 96 });
+  const box = layoutBounds(pos, shapes);
+  const centreX = pool.reduce((sum, it) => sum + it.x + it.w / 2, 0) / pool.length;
+  const centreY = pool.reduce((sum, it) => sum + it.y + it.h / 2, 0) / pool.length;
+  const dx = Math.round(centreX - (box.x + box.w / 2));
+  const dy = Math.round(centreY - (box.y + box.h / 2));
+  pushUndo();
+  for (const it of pool) {
+    const p = pos[it.id];
+    if (!p) continue;
+    it.x = Math.round(p.x + dx);
+    it.y = Math.round(p.y + dy);
+  }
+  save();
+  render();
+  setStatus(`Laid out ${pool.length} shapes ${direction === 'LR' ? 'left to right' : 'top down'} — Ctrl/Cmd+Z puts them back.`);
+}
+
+// --------------------------------------------------------------- PDF export
+
+// Paper pages: the board is cut into A4 sheets at a fixed board-units-to-page
+// ratio, painted with the same painter as the PNG export, and the pages are
+// wrapped into one PDF (js/core/pdf.js embeds the JPEGs untouched).
+async function exportPdf() {
+  const b = board();
+  const bounds = contentBounds(null, false);
+  if (!bounds) return setStatus('Nothing on this board to export yet.');
+  const pad = 48;
+  const page = a4PagePx(96);
+  const dpr = 2;
+  const cols = Math.max(1, Math.ceil((bounds.w + pad * 2) / page.w));
+  const rows = Math.max(1, Math.ceil((bounds.h + pad * 2) / page.h));
+  if (cols * rows > 24) return setStatus(`That board needs ${cols * rows} A4 pages — split it first.`);
+  const exportItems = b.items.filter((it) => sheetShown(layerOf(it)));
+  const imageSources = await loadItemImages(exportItems);
+  const pages = [];
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(page.w * dpr);
+      canvas.height = Math.round(page.h * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.fillStyle = SURFACES[b.surface].bg;
+      ctx.fillRect(0, 0, page.w, page.h);
+      ctx.save();
+      ctx.translate(-bounds.x + pad - col * page.w, -bounds.y + pad - row * page.h);
+      drawDots(ctx, bounds, pad, b.surface);
+      if (b.surface === 'cork') drawCork(ctx, bounds, pad, bounds.w + pad * 2, bounds.h + pad * 2);
+      paintItems(ctx, b, exportItems, imageSources);
+      ctx.restore();
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+      const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+      const bin = atob(b64);
+      const jpeg = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) jpeg[i] = bin.charCodeAt(i);
+      pages.push({ jpeg, width: canvas.width, height: canvas.height });
+    }
+  }
+  const bytes = imagesToPdf(pages, { dpi: 96 * dpr, title: b.name });
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `wbcraft-${slug(b.name)}.pdf`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  setStatus(`Exported ${pages.length} A4 page${pages.length === 1 ? '' : 's'} as PDF.`);
+}
+
 function clearBoard() {
   const b = board();
   if (!b.items.length) return setStatus('This board is already clear.');
@@ -5658,46 +5866,57 @@ function materialPaperSvg(it, holeColour) {
     for (let x = 20; x < it.w; x += 20) line(x, 0, x, it.h, '#6ea5e1', x % 100 === 0 ? 1.2 : 0.7, x % 100 === 0 ? 0.5 : 0.3);
     for (let y = 20; y < it.h; y += 20) line(0, y, it.w, y, '#6ea5e1', y % 100 === 0 ? 1.2 : 0.7, y % 100 === 0 ? 0.5 : 0.3);
   } else if (it.material === 'binder') {
-    // Dark spine, ruled page and the three rings that hold it.
-    bits.push(`<rect x="0" y="0" width="30" height="${round1(it.h)}" fill="#1e2a42"/>`);
-    for (let y = 24; y < it.h - 4; y += 24) line(36, y, it.w, y, '#6ea5e1', 1, 0.3);
+    // Dark spine, ruled page and the three rings that hold it. Every measure is
+    // a fraction of the item, so a resized binder keeps its proportions.
+    const spine = it.w * 0.094;
+    const ringX = it.w * 0.078;
+    const ringR = it.w * 0.025;
+    bits.push(`<rect x="0" y="0" width="${round1(spine)}" height="${round1(it.h)}" fill="#1e2a42"/>`);
+    for (let y = it.h * 0.06; y < it.h - 4; y += it.h * 0.06) line(spine + it.w * 0.02, y, it.w, y, '#6ea5e1', 1, 0.3);
     for (const p of [0.11, 0.5, 0.89]) {
       const cy = round1(it.h * p);
-      bits.push(`<circle cx="25" cy="${cy}" r="8" fill="none" stroke="#cfd4dc" stroke-width="3.2"/>`);
-      bits.push(`<circle cx="25" cy="${cy}" r="7.6" fill="none" stroke="#6f7686" stroke-width="0.8"/>`);
+      bits.push(`<circle cx="${round1(ringX)}" cy="${cy}" r="${round1(ringR)}" fill="none" stroke="#cfd4dc" stroke-width="${round1(ringR * 0.4)}"/>`);
+      bits.push(`<circle cx="${round1(ringX)}" cy="${cy}" r="${round1(ringR * 0.95)}" fill="none" stroke="#6f7686" stroke-width="0.8"/>`);
     }
   } else if (it.material === 'spiralNotebook') {
-    bits.push(`<rect x="0" y="0" width="34" height="${round1(it.h)}" fill="rgba(120,126,138,0.16)"/>`);
-    for (let y = 14; y < it.h - 6; y += 24) {
-      bits.push(`<circle cx="17" cy="${y}" r="4.6" fill="none" stroke="#8b9099" stroke-width="1.8"/>`);
-      line(9, y - 4, 27, y + 4, '#6d737e', 1.4, 0.75);
+    const band = it.w * 0.106;
+    const wireX = band / 2;
+    const wireR = it.w * 0.0144;
+    bits.push(`<rect x="0" y="0" width="${round1(band)}" height="${round1(it.h)}" fill="rgba(120,126,138,0.16)"/>`);
+    for (let y = it.h * 0.033; y < it.h - 6; y += it.h * 0.057) {
+      bits.push(`<circle cx="${round1(wireX)}" cy="${round1(y)}" r="${round1(wireR)}" fill="none" stroke="#8b9099" stroke-width="${round1(wireR * 0.39)}"/>`);
+      line(wireX - wireR, y - wireR * 0.9, wireX + wireR, y + wireR * 0.9, '#6d737e', Math.max(1, wireR * 0.3), 0.75);
     }
-    for (let y = 24; y < it.h - 4; y += 24) line(38, y, it.w, y, '#6ea5e1', 1, 0.3);
+    for (let y = it.h * 0.06; y < it.h - 4; y += it.h * 0.057) line(band + it.w * 0.013, y, it.w, y, '#6ea5e1', 1, 0.3);
   } else if (it.material === 'tablet') {
-    bits.push(`<rect x="0" y="0" width="${round1(it.w)}" height="${round1(it.h)}" rx="16" fill="#16181d"/>`);
-    bits.push(`<rect x="9" y="11" width="${round1(it.w - 18)}" height="${round1(it.h - 22)}" rx="9" fill="#fbfbfd" stroke="rgba(0,0,0,0.16)" stroke-width="1"/>`);
-    bits.push(`<circle cx="${round1(it.w / 2)}" cy="5" r="2.1" fill="#4d545f"/>`);
+    const frameR = it.w * 0.047;
+    const bezelX = it.w * 0.026;
+    const bezelY = it.h * 0.046;
+    bits.push(`<rect x="0" y="0" width="${round1(it.w)}" height="${round1(it.h)}" rx="${round1(frameR)}" fill="#16181d"/>`);
+    bits.push(`<rect x="${round1(bezelX)}" y="${round1(bezelY)}" width="${round1(it.w - bezelX * 2)}" height="${round1(it.h - bezelY * 2)}" rx="${round1(it.w * 0.029)}" fill="#fbfbfd" stroke="rgba(0,0,0,0.16)" stroke-width="1"/>`);
+    bits.push(`<circle cx="${round1(it.w / 2)}" cy="${round1(it.h * 0.021)}" r="${round1(Math.max(1.4, it.w * 0.0062))}" fill="#4d545f"/>`);
   } else if (it.material === 'paperStack') {
     // Sheet edges peeking out under the top page.
-    for (const off of [3.5, 7]) {
+    for (const off of [it.w * 0.012, it.w * 0.023]) {
       line(it.w - off, 0, it.w - off, it.h - off, '#d9d5ca', 1, 0.9);
       line(0, it.h - off, it.w - off, it.h - off, '#d9d5ca', 1, 0.9);
     }
   } else if (it.material === 'notepadStack') {
-    bits.push(`<rect x="0" y="0" width="${round1(it.w)}" height="12" fill="#e7e3d9"/>`);
-    line(0, 12, it.w, 12, 'rgba(60,56,48,0.24)', 1, 1);
-    for (const off of [4]) {
-      line(it.w - off, 12, it.w - off, it.h - off, '#e2ded4', 1, 0.9);
+    const glue = it.h * 0.035;
+    bits.push(`<rect x="0" y="0" width="${round1(it.w)}" height="${round1(glue)}" fill="#e7e3d9"/>`);
+    line(0, glue, it.w, glue, 'rgba(60,56,48,0.24)', 1, 1);
+    for (const off of [it.w * 0.014]) {
+      line(it.w - off, glue, it.w - off, it.h - off, '#e2ded4', 1, 0.9);
       line(0, it.h - off, it.w - off, it.h - off, '#e2ded4', 1, 0.9);
     }
   } else if (it.material === 'binderStack') {
     const bands = [['#2a3a58', '#1e2b44'], ['#39566f', '#2b4257'], ['#4a3b5e', '#352a45']];
-    let i = 0;
-    for (let y = 0; y < it.h; y += 34, i += 1) {
-      const [top, body] = bands[i % bands.length];
-      bits.push(`<rect x="0" y="${y}" width="${round1(it.w)}" height="${round1(Math.min(34, it.h - y))}" fill="${body}"/>`);
-      line(0, y, it.w, y, top, 4, 1);
-    }
+    const period = it.h / bands.length;
+    bands.forEach(([top, body], i) => {
+      const y = period * i;
+      bits.push(`<rect x="0" y="${round1(y)}" width="${round1(it.w)}" height="${round1(period)}" fill="${body}"/>`);
+      line(0, y, it.w, y, top, Math.max(2, period * 0.12), 1);
+    });
   }
   return bits.join('');
 }
@@ -6749,6 +6968,18 @@ $('#more').addEventListener('click', () => {
       { label: 'Export board as SVG…', action: exportSvg },
     ],
     layerMenu,
+    [
+      { label: 'Add this view', hint: 'Saved camera', action: addView },
+      { label: 'Present views', hint: 'Walk-through', action: startPresent },
+    ],
+    [
+      { label: 'Export PDF (A4 pages)', action: exportPdf },
+    ],
+    [
+      { label: 'Lay out shapes top-down', action: () => autoLayout('TB') },
+      { label: 'Lay out shapes left-right', action: () => autoLayout('LR') },
+    ],
+    TEMPLATES.map((t) => ({ label: `Start from ${t.name}`, hint: t.hint, action: () => loadTemplate(t.id) })),
     [
       { label: 'Load sample board', action: loadSample },
       { label: 'Save board as JSON…', action: saveBoardFile },

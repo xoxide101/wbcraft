@@ -270,6 +270,21 @@ function normItem(raw, layerOverride) {
   return it;
 }
 
+// Saved cameras travel with the board so a walk-through survives a reload.
+function normViews(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v) => v && Number.isFinite(Number(v.x)) && Number.isFinite(Number(v.y)))
+    .slice(0, 30)
+    .map((v, i) => ({
+      id: typeof v.id === 'string' && v.id ? v.id.slice(0, 80) : `v${i + 1}`,
+      name: str(v.name, `View ${i + 1}`).slice(0, 60),
+      x: num(v.x, 0),
+      y: num(v.y, 0),
+      scale: clampNum(v.scale, 0.15, 4, 1),
+    }));
+}
+
 function normBoard(raw) {
   const b = raw && typeof raw === 'object' ? raw : {};
   const sheets = normSheets(b.sheets);
@@ -277,6 +292,7 @@ function normBoard(raw) {
     id: typeof b.id === 'string' && b.id ? b.id.slice(0, 80) : newId('b'),
     name: str(b.name, 'Untitled board').slice(0, 120),
     surface: SURFACES.has(b.surface) ? b.surface : 'white',
+    views: normViews(b.views),
     sheets,
     sheet: sheets.some((s) => s.id === b.sheet) ? b.sheet : 'base',
     items: Array.isArray(b.items) ? b.items.map((it) => normItem(it, null)) : [],
@@ -374,6 +390,7 @@ function mergeBoard(b0, b1, b2) {
     if (b1[key] !== undefined && (!b0 || b1[key] !== b0[key])) out[key] = b1[key];
   }
   if (b1.sheets && (!b0 || !same(b1.sheets, b0.sheets))) out.sheets = b1.sheets;
+  if (b1.views && (!b0 || !same(b1.views, b0.views))) out.views = b1.views;
   out.items = mergeItems(b0?.items, b1.items || [], b2.items || []);
   return out;
 }
@@ -456,6 +473,7 @@ function boardSummary(b) {
     surface: b.surface,
     sheet: b.sheet,
     sheets: b.sheets,
+    views: b.views.length,
     items: b.items.length,
     notes: b.items.filter((i) => i.type === 'note').length,
     ink: b.items.filter((i) => i.type === 'stroke').length,

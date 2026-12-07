@@ -8,10 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.7.1 (the same build as 0.21.0, numbered on from
-0.6).
+changes; the current one is 0.7.2.1.
 
-Pin a version instead: [0.7.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.1.zip),
+Pin a version instead: [0.7.2.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.1.zip),
+[0.7.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.1.zip),
 [0.21.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.21.0.zip),
 [0.20.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.20.0.zip),
 [0.19.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.19.1.zip),
@@ -236,6 +236,16 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   a plain **Paper Stack**, a white **Notepad Stack** and a **Binder Stack** of
   spines. Each is a box underneath, so notes, labels, links, resizing and export
   work exactly as they do on the paper sheets.
+- **Templates and layout.** *⋯ → Start from …* loads a **Flowchart**, **Swimlane
+  process**, **Org chart**, **Mind map**, **Weekly planner** or **Review board**
+  as a fresh board, and **Lay out shapes top-down / left-right** ranks the
+  selected shapes from their links and places them in bands.
+- **Present and PDF.** **Add this view** saves where you are looking, **Present
+  views** hides the bars and walks through them with ← → (Esc leaves), and
+  **Export PDF (A4 pages)** cuts the board into paper pages as one PDF.
+- **Props that scale.** Resize a binder, spiral pad, tablet or a stack and its
+  spine, rings, wire, bezel, glue band and label grow with it, in the board and
+  in the SVG export.
 - **The everything board.** *⋯ → Load sample board* now opens a 119-item
   showcase: notes in a container, writing and ink, labelled links, every shape
   pack, rich text and all list styles, the same picture in all five fill modes,

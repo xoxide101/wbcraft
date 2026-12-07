@@ -3,6 +3,30 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.7.2.1
+
+- **Templates.** *⋯ → Start from …* opens one of six starter boards: **Flowchart**,
+  **Swimlane process**, **Org chart**, **Mind map**, **Weekly planner** and
+  **Review board** (three container columns with notes pinned inside). Each
+  loads as its own board with fresh item ids, then fits.
+- **Lay out shapes.** Select shapes — or nothing, for every shape on the board —
+  and *⋯ → Lay out shapes top-down / left-right* ranks them from their links and
+  places them in bands, whatever their sizes, centred where they already were.
+  Undo puts them back.
+- **Saved views and Present.** *Add this view* stores the camera; *Present views*
+  hides the bars and shelf and steps through the saved views with ← → (Esc
+  leaves). Views live in the board document and sync with it.
+- **PDF export.** *⋯ → Export PDF (A4 pages)* cuts the board into A4 sheets,
+  paints each one with the same painter as the PNG export, and wraps them into a
+  single PDF with no dependencies.
+- **Props scale with their item.** The binder, spiral pad, tablet and the paper,
+  notepad and binder stacks now draw their spine, rings, wire, bezel, glue band
+  and bands in container units, and their tape label and type grow with the box,
+  so a 2× binder looks like a 2× binder. The SVG export uses the same
+  proportions.
+- **Views in the API.** The server normalises and merges `views` like `sheets`,
+  so a walk-through survives a reload and another browser.
+
 ## 0.7.1
 
 Same build as 0.21.0, published under the 0.7.1 number so it carries on from

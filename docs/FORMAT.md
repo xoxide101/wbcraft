@@ -69,6 +69,7 @@ cases and `node test/real-visio.mjs` checks three real Visio files under
 | `sheet` | which sheet new items land on: `base`, `tracing` or `film` |
 | `sheets` | ordered list of `{ id, name, kind, shown? }`; `kind` is `board`, `tracing` or `film`; an item's `layer` is a sheet id. New boards default `shown` to `false` for paper and film (the three original ids are kept, and an old `{ tracing: { shown } }` object is migrated on load) |
 | `view` | `{ x, y, scale }` pan and zoom, clamped to `0.15–4` |
+| `views` | saved cameras for Present: `[{ id, name, x, y, scale }]`, up to 30, each scale clamped to `0.15–4` |
 | `items` | the contents, in paint order |
 
 ## Items
@@ -200,6 +201,10 @@ Or between two points:
 snapshots, live in the JSON, so big pictures make the file big.
 
 ## The sample board
+
+Starter boards live in `js/templates.js` (`TEMPLATES` and `templateBoard(id)`, six
+small boards: flowchart, swimlane, org, mind map, planner, review), in the same
+document shape as a saved board.
 
 `js/samples.js` holds a 119-item everything board: notes in several sizes and
 colours inside a container box, loose writing and ink, plain and labelled
