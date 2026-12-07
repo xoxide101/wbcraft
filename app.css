@@ -368,7 +368,7 @@ body.dragging #stage { cursor: grabbing; }
   height: 0;
 }
 
-#shapes, #ink, #links, #preview {
+#shapes, #ink, #links, #line-handles, #preview {
   position: absolute;
   top: 0;
   left: 0;
@@ -1167,7 +1167,8 @@ body[data-tool="rule"] #stage { cursor: crosshair; }
 }
 .rule-style[aria-pressed="true"] svg { opacity: 1; }
 
-.rule-width {
+.rule-width,
+.rule-chip {
   padding: 6px 10px;
   font: inherit;
   font-size: 12px;
@@ -1177,12 +1178,23 @@ body[data-tool="rule"] #stage { cursor: crosshair; }
   border-radius: 7px;
   cursor: pointer;
 }
-.rule-width[aria-pressed="true"] {
+.rule-width[aria-pressed="true"],
+.rule-chip[aria-pressed="true"] {
   background: var(--accent);
   border-color: #d7ab3f;
   color: var(--accent-ink);
   font-weight: 650;
 }
+
+/* a selected line's bend points: small dots that ride on the ink */
+.line-handle {
+  fill: #fffdf7;
+  stroke: #2f6bd8;
+  pointer-events: all;
+  cursor: grab;
+}
+.line-handle:hover { fill: #2f6bd8; }
+body.dragging .line-handle { cursor: grabbing; }
 
 .rule-ink {
   width: 22px;

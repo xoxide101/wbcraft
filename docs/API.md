@@ -130,7 +130,9 @@ to every connected browser over `/api/events`.
   "width": 3, "opacity": 0.9, "kind": "pen" }   // pen marker finetip highlighter
 
 { "type": "stroke", "kind": "line", "line": "elbow", "points": [[0,0],[120,0],[120,90]],
-  "color": "#b23a2f", "width": 2.6 }   // line: straight squiggle round elbow
+  "color": "#b23a2f", "width": 2.6,
+  "ends": "both", "dash": "dotted" }   // line: straight squiggle round elbow
+                                       // ends: none one both dot; dash: solid dashed dotted
 
 { "type": "note", "text": "Ship it", "fontWeight": 700, "fontStyle": "italic",
   "underline": true, "align": "center", "ink": "#1f5fbf" }   // dialog styling

@@ -12,7 +12,7 @@ import {
 } from './vendor/wasm-sketch.js?v=1';
 import { startSync } from './sync.js?v=3';
 import { sampleBoard } from './samples.js?v=4';
-import { installCommands } from './commands.js?v=18';
+import { installCommands } from './commands.js?v=19';
 import { parseVisio } from './visio.js?v=2';
 
 const NOTE_W = 190;
@@ -116,6 +116,7 @@ const textsLayer = $('#texts');
 const shapesSvg = $('#shapes');
 const inkSvg = $('#ink');
 const linksSvg = $('#links');
+const handlesSvg = $('#line-handles');
 const previewSvg = $('#preview');
 const marqueeEl = $('#marquee');
 const statusEl = $('#status');
@@ -237,6 +238,8 @@ let inkColor = 'ink';
 let ruleStyle = 'straight';
 let ruleInk = '#23262d';
 let ruleWidth = 2.6;
+let ruleEnds = 'none';
+let ruleDash = 'solid';
 let ruleDraft = null;
 let editTarget = null;
 let inlineEdit = null;
@@ -248,6 +251,7 @@ const boxEls = new Map();
 const shapeEls = new Map();
 const linkEls = new Map();
 const inkEls = new Map();
+const inkExtras = new Map(); // a line's arrowheads and dot, drawn above its path
 const textEls = new Map();
 const imageEls = new Map();
 
@@ -691,6 +695,7 @@ function applyView() {
   }
   const snapBtn = $('#sheet-snapshot');
   if (snapBtn) snapBtn.disabled = layer === 'base' || !layerBounds(layer);
+  drawLineHandles();
 }
 
 function render() {
@@ -706,8 +711,20 @@ function render() {
   drawLinks(b);
   applyStackOrder(b);
   applyLayers();
+  raiseInkExtras();
   renderTabs();
   updateStatus();
+}
+
+// A line's heads and dot are their own elements, so a restack that moves the
+// line has to put them back above it.
+function raiseInkExtras() {
+  for (const [id, extra] of inkExtras) {
+    const path = inkEls.get(id);
+    if (!path || !path.parentNode) continue;
+    if (extra.head) path.after(extra.head);
+    if (extra.dot) (extra.head || path).after(extra.dot);
+  }
 }
 
 // --------------------------------------------------------- fast scene edits
@@ -766,6 +783,7 @@ function applySelection() {
     if (path) path.style.display = selection.has(id) ? '' : 'none';
   }
   $('#selection-tools').hidden = selection.size === 0;
+  drawLineHandles();
   updateStatus();
 }
 
@@ -1201,6 +1219,52 @@ function lineRoute(style, points, seed = '') {
   return pts;
 }
 
+const LINE_ENDS = ['none', 'one', 'both', 'dot'];
+const LINE_DASHES = ['solid', 'dashed', 'dotted'];
+const LINE_END_NAMES = { none: 'No ends', one: 'Arrow end', both: 'Arrowheads', dot: 'Dot end' };
+
+// A drawn line's decorations, worked out from the route it actually follows.
+// Nothing is stored for the default (no ends, solid), so old boards are
+// unchanged, and the board, the SVG and the PNG all read this one shape.
+function lineLook(it) {
+  const points = (it.points || []).filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+  if (points.length < 2) return null;
+  const route = lineRoute(it.line, points, it.id);
+  if (route.length < 2) return null;
+  const width = Math.max(0.5, Number(it.width) || 3);
+  const ends = LINE_ENDS.includes(it.ends) ? it.ends : 'none';
+  const dash = LINE_DASHES.includes(it.dash) ? it.dash : 'solid';
+  const head = Math.max(8, Math.min(22, 7 + width * 1.7));
+  const headAt = (tip, from) => {
+    const dx = tip[0] - from[0];
+    const dy = tip[1] - from[1];
+    const angle = Math.atan2(dy, dx);
+    return [
+      [tip[0] - head * Math.cos(angle - 0.5), tip[1] - head * Math.sin(angle - 0.5)],
+      [tip[0], tip[1]],
+      [tip[0] - head * Math.cos(angle + 0.5), tip[1] - head * Math.sin(angle + 0.5)],
+    ];
+  };
+  const headLines = [];
+  if (ends === 'one' || ends === 'both') headLines.push(headAt(route[route.length - 1], route[route.length - 2]));
+  if (ends === 'both') headLines.push(headAt(route[0], route[1]));
+  const heads = headLines
+    .map((line) => line.map(([x, y], i) => `${i ? 'L' : 'M'}${round1(x)} ${round1(y)}`).join(' '))
+    .join(' ');
+  const tip = route[route.length - 1];
+  return {
+    route,
+    ends,
+    dash,
+    width,
+    headLines,
+    heads,
+    dot: ends === 'dot' ? { x: tip[0], y: tip[1], r: Math.max(2.5, head * 0.34) } : null,
+    dashArray: dash === 'dashed' ? `${round1(width * 3.6)} ${round1(width * 2.2)}`
+      : dash === 'dotted' ? `${round1(Math.max(0.2, width * 0.12))} ${round1(width * 2.4)}` : '',
+  };
+}
+
 function drawInk(b) {
   const live = new Set();
   for (const it of b.items) {
@@ -1216,17 +1280,83 @@ function drawInk(b) {
       sheetWorld(layerOf(it)).ink.appendChild(path);
       inkEls.set(it.id, path);
     }
-    path.setAttribute('d', strokePath(it.kind === 'line' ? lineRoute(it.line, it.points, it.id) : it.points));
-      path.setAttribute('stroke', it.color);
-      path.setAttribute('stroke-width', it.width || 3);
-      path.setAttribute('opacity', String(it.opacity ?? (it.kind === 'line' ? 1 : 0.9)));
-      path.setAttribute('stroke-linecap', it.kind === 'highlighter' ? 'butt' : 'round');
+    if (!path.parentNode) sheetWorld(layerOf(it)).ink.appendChild(path);
+    paintInk(it, path);
   }
   for (const [id, path] of inkEls) {
     if (!live.has(id)) {
       path.remove();
       inkEls.delete(id);
     }
+  }
+  for (const [id, extra] of inkExtras) {
+    if (!live.has(id)) {
+      extra.head?.remove();
+      extra.dot?.remove();
+      inkExtras.delete(id);
+    }
+  }
+}
+
+// One stroke's paint: colour, width, pattern and, for a drawn line, its heads
+// or dot. A bend-point drag repaints through here, so the board keeps up with
+// the pointer and still matches what the SVG and PNG exports draw.
+function paintInk(it, path = inkEls.get(it.id)) {
+  if (!path) return;
+  const look = it.kind === 'line' ? lineLook(it) : null;
+  path.setAttribute('d', strokePath(look ? look.route : it.points));
+  path.setAttribute('stroke', it.color);
+  path.setAttribute('stroke-width', it.width || 3);
+  path.setAttribute('stroke-dasharray', look ? look.dashArray : '');
+  path.setAttribute('opacity', String(it.opacity ?? (it.kind === 'line' ? 1 : 0.9)));
+  path.setAttribute('stroke-linecap', it.kind === 'highlighter' ? 'butt' : 'round');
+
+  let extra = inkExtras.get(it.id);
+  if (!look || (!look.heads && !look.dot)) {
+    if (extra) {
+      extra.head?.remove();
+      extra.dot?.remove();
+      inkExtras.delete(it.id);
+    }
+    return;
+  }
+  if (!extra) {
+    extra = {};
+    inkExtras.set(it.id, extra);
+  }
+  // A line can change ends (both, one, dot), so each piece is made the first
+  // time it is asked for and taken out again when the ends no longer use it.
+  if (look.heads) {
+    if (!extra.head) {
+      extra.head = document.createElementNS(SVG_NS, 'path');
+      extra.head.setAttribute('fill', 'none');
+      extra.head.setAttribute('stroke-linecap', 'round');
+      extra.head.setAttribute('stroke-linejoin', 'round');
+    }
+    extra.head.setAttribute('d', look.heads);
+    extra.head.setAttribute('stroke', it.color);
+    extra.head.setAttribute('stroke-width', it.width || 3);
+    extra.head.setAttribute('opacity', String(it.opacity ?? 1));
+  } else if (extra.head) {
+    extra.head.remove();
+    delete extra.head;
+  }
+  if (look.dot) {
+    if (!extra.dot) extra.dot = document.createElementNS(SVG_NS, 'circle');
+    extra.dot.setAttribute('cx', look.dot.x);
+    extra.dot.setAttribute('cy', look.dot.y);
+    extra.dot.setAttribute('r', look.dot.r);
+    extra.dot.setAttribute('fill', it.color);
+    extra.dot.setAttribute('opacity', String(it.opacity ?? 1));
+  } else if (extra.dot) {
+    extra.dot.remove();
+    delete extra.dot;
+  }
+  // Keep the heads above their own line, even after an undo has rebuilt the
+  // path in a different order.
+  if (path.parentNode) {
+    if (extra.head) path.after(extra.head);
+    if (extra.dot) (extra.head || path).after(extra.dot);
   }
 }
 
@@ -2314,6 +2444,12 @@ function forgetItem(id) {
     parts.head.remove();
     linkEls.delete(id);
   }
+  const extra = inkExtras.get(id);
+  if (extra) {
+    extra.head?.remove();
+    extra.dot?.remove();
+    inkExtras.delete(id);
+  }
 }
 
 function setItemLayer(it, layer) {
@@ -2592,6 +2728,11 @@ function onDown(e) {
     startResize(e, itemEl);
     return;
   }
+  const handle = e.target.closest?.('.line-handle');
+  if (handle && tool === 'select') {
+    startLinePointDrag(e, handle);
+    return;
+  }
 
   switch (tool) {
     case 'note': {
@@ -2689,6 +2830,7 @@ function onMove(e) {
       return;
     }
     if (drag.mode === 'move') return moveDrag(e);
+    if (drag.mode === 'line-point') return linePointMove(e);
     if (drag.mode === 'resize') return resizeDrag(e);
     if (drag.mode === 'box') return boxDrag(e);
     if (drag.mode === 'pen') return penMove(e);
@@ -2700,6 +2842,16 @@ function onMove(e) {
 }
 
 function onUp(e) {
+  if (drag && drag.mode === 'line-point') {
+    const moved = drag.pushed;
+    drag = null;
+    if (moved) {
+      save();
+      render();
+      setStatus('Line bent — drag another point, or double-click the line to add one.');
+    }
+    return;
+  }
   if (drag) {
     const mode = drag.mode;
     if (mode === 'move') {
@@ -3995,14 +4147,30 @@ function paintItems(ctx, b, items, images) {
 
   for (const it of items) {
     if (it.type !== 'stroke' || !it.points.length) continue;
-    const route = it.kind === 'line' ? lineRoute(it.line, it.points, it.id) : it.points;
+    const look = it.kind === 'line' ? lineLook(it) : null;
+    const route = look ? look.route : it.points;
     ctx.beginPath();
     route.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
     ctx.strokeStyle = it.color;
     ctx.lineWidth = it.width || 3;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    ctx.setLineDash(look && look.dashArray ? look.dashArray.split(' ').map(Number) : []);
     ctx.stroke();
+    ctx.setLineDash([]);
+    if (look && look.headLines.length) {
+      ctx.beginPath();
+      for (const line of look.headLines) {
+        line.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      }
+      ctx.stroke();
+    }
+    if (look && look.dot) {
+      ctx.beginPath();
+      ctx.fillStyle = it.color;
+      ctx.arc(look.dot.x, look.dot.y, look.dot.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   for (const it of items) {
@@ -4177,9 +4345,18 @@ function boardSvg(only = null) {
       continue;
     }
     if (it.type === 'stroke' && Array.isArray(it.points) && it.points.length > 1) {
-      const route = it.kind === 'line' ? lineRoute(it.line, it.points, it.id) : it.points;
+      const look = it.kind === 'line' ? lineLook(it) : null;
+      if (it.kind === 'line' && !look) continue;
+      const route = look ? look.route : it.points;
       const d = strokePath(route);
-      out.push(`<path d="${d}" fill="none" stroke="${it.color}" stroke-width="${it.width || 3}" stroke-linecap="round" stroke-linejoin="round" opacity="${it.opacity ?? 1}"/>`);
+      const dash = look && look.dashArray ? ` stroke-dasharray="${look.dashArray}"` : '';
+      out.push(`<path d="${d}" fill="none" stroke="${it.color}" stroke-width="${it.width || 3}" stroke-linecap="round" stroke-linejoin="round" opacity="${it.opacity ?? 1}"${dash}/>`);
+      if (look && look.heads) {
+        out.push(`<path d="${look.heads}" fill="none" stroke="${it.color}" stroke-width="${it.width || 3}" stroke-linecap="round" stroke-linejoin="round" opacity="${it.opacity ?? 1}"/>`);
+      }
+      if (look && look.dot) {
+        out.push(`<circle cx="${look.dot.x}" cy="${look.dot.y}" r="${look.dot.r}" fill="${it.color}" opacity="${it.opacity ?? 1}"/>`);
+      }
       continue;
     }
     if (it.type === 'arrow') {
@@ -4502,19 +4679,68 @@ function rulePreviewEl() {
   return el;
 }
 
+function rulePreviewHeadEl() {
+  let el = document.getElementById('rule-preview-head');
+  if (!el) {
+    el = document.createElementNS(SVG_NS, 'path');
+    el.id = 'rule-preview-head';
+    el.setAttribute('class', 'rule-preview');
+    el.setAttribute('fill', 'none');
+    el.setAttribute('stroke-linecap', 'round');
+    el.setAttribute('stroke-linejoin', 'round');
+    inkSvg.appendChild(el);
+  }
+  return el;
+}
+
+function rulePreviewDotEl() {
+  let el = document.getElementById('rule-preview-dot');
+  if (!el) {
+    el = document.createElementNS(SVG_NS, 'circle');
+    el.id = 'rule-preview-dot';
+    el.setAttribute('class', 'rule-preview');
+    inkSvg.appendChild(el);
+  }
+  return el;
+}
+
+// The draft line already wears the style, pattern and ends it will be drawn
+// with, so the menu and the board say the same thing.
 function drawRulePreview(pointer) {
   if (!ruleDraft) return;
   const points = pointer ? [...ruleDraft.points, [round1(pointer.x), round1(pointer.y)]] : ruleDraft.points;
+  const look = lineLook({ line: ruleStyle, points, width: ruleWidth, ends: ruleEnds, dash: ruleDash, id: 'preview' });
+  if (!look) return;
+  const alpha = pointer ? '0.75' : '1';
   const el = rulePreviewEl();
-  el.setAttribute('d', strokePath(lineRoute(ruleStyle, points, 'preview')));
+  el.setAttribute('d', strokePath(look.route));
   el.setAttribute('stroke', ruleInk);
   el.setAttribute('stroke-width', String(ruleWidth));
-  el.setAttribute('stroke-dasharray', pointer ? '7 5' : '');
-  el.setAttribute('opacity', pointer ? '0.75' : '1');
+  el.setAttribute('stroke-dasharray', look.dashArray);
+  el.setAttribute('opacity', alpha);
+  const head = rulePreviewHeadEl();
+  head.setAttribute('d', look.heads || '');
+  head.setAttribute('stroke', ruleInk);
+  head.setAttribute('stroke-width', String(ruleWidth));
+  head.setAttribute('opacity', alpha);
+  head.style.display = look.heads ? '' : 'none';
+  const dot = rulePreviewDotEl();
+  if (look.dot) {
+    dot.setAttribute('cx', look.dot.x);
+    dot.setAttribute('cy', look.dot.y);
+    dot.setAttribute('r', look.dot.r);
+    dot.setAttribute('fill', ruleInk);
+    dot.setAttribute('opacity', alpha);
+    dot.style.display = '';
+  } else {
+    dot.style.display = 'none';
+  }
 }
 
 function clearRulePreview() {
-  document.getElementById('rule-preview')?.remove();
+  for (const id of ['rule-preview', 'rule-preview-head', 'rule-preview-dot']) {
+    document.getElementById(id)?.remove();
+  }
 }
 
 function startRulePoint(e) {
@@ -4541,6 +4767,7 @@ function finishRule() {
   pushUndo();
   const item = {
     id: uid(), type: 'stroke', kind: 'line', line: ruleStyle,
+    ends: ruleEnds, dash: ruleDash,
     points, color: ruleInk, width: ruleWidth, opacity: 1,
   };
   if (activeLayer() !== 'base') item.layer = activeLayer();
@@ -4561,8 +4788,9 @@ function selectedLineItems() {
   return [...selection].map(itemById).filter((it) => it && it.kind === 'line');
 }
 
-// Picking a style, ink or width while lines are selected restyles them in
-// place; with nothing selected the choice applies to the next line instead.
+// Picking a style, ink, width, ends or pattern while lines are selected
+// restyles them in place; with nothing selected the choice applies to the next
+// line instead.
 function restyleSelectedLines(patch) {
   const lines = selectedLineItems();
   if (!lines.length) return 0;
@@ -4571,16 +4799,113 @@ function restyleSelectedLines(patch) {
     if ('line' in patch) setItemField(it, 'line', patch.line === 'straight' ? null : patch.line);
     if ('color' in patch) it.color = patch.color;
     if ('width' in patch) it.width = patch.width;
+    if ('ends' in patch) {
+      if (patch.ends === 'none') delete it.ends;
+      else it.ends = patch.ends;
+    }
+    if ('dash' in patch) {
+      if (patch.dash === 'solid') delete it.dash;
+      else it.dash = patch.dash;
+    }
   }
   save();
   render();
   return lines.length;
 }
 
+// ------------------------------------------------------------ bend points
+
+// The selected line shows a dot at every point it was drawn through: drag one
+// to bend the line, double-click it to take it out, or double-click the line
+// itself to add a point there.
+function drawLineHandles() {
+  if (!handlesSvg) return;
+  const lines = selectedLineItems();
+  const it = tool === 'select' && lines.length === 1 && layerOf(lines[0]) === activeLayer() ? lines[0] : null;
+  handlesSvg.textContent = '';
+  if (!it) return;
+  const scale = board()?.view?.scale || 1;
+  const r = 4.6 / scale;
+  it.points.forEach(([x, y], index) => {
+    const dot = document.createElementNS(SVG_NS, 'circle');
+    dot.setAttribute('cx', x);
+    dot.setAttribute('cy', y);
+    dot.setAttribute('r', r);
+    dot.setAttribute('stroke-width', 1.7 / scale);
+    dot.setAttribute('class', 'line-handle');
+    dot.dataset.line = it.id;
+    dot.dataset.point = String(index);
+    handlesSvg.appendChild(dot);
+  });
+}
+
+function startLinePointDrag(e, handle) {
+  const it = itemById(handle.dataset.line);
+  if (!it) return;
+  e.preventDefault();
+  drag = { mode: 'line-point', item: it, index: Number(handle.dataset.point), pushed: false };
+  setStatus('Drag the point to bend the line; double-click it to remove it.');
+}
+
+function linePointMove(e) {
+  const p = toWorld(e);
+  const next = [round1(p.x), round1(p.y)];
+  const current = drag.item.points[drag.index];
+  if (!current || Math.hypot(next[0] - current[0], next[1] - current[1]) < 0.4) return;
+  if (!drag.pushed) {
+    pushUndo();
+    drag.pushed = true;
+  }
+  drag.item.points[drag.index] = next;
+  paintInk(drag.item);
+  drawLineHandles();
+}
+
+function removeLinePoint(id, index) {
+  const it = itemById(id);
+  if (!it || it.kind !== 'line') return;
+  if (it.points.length <= 2) return setStatus('A line keeps at least two points.');
+  pushUndo();
+  it.points.splice(index, 1);
+  save();
+  render();
+  setStatus('Point removed — undo puts it back.');
+}
+
+function addLinePoint(it, p) {
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < it.points.length - 1; i += 1) {
+    const [ax, ay] = it.points[i];
+    const [bx, by] = it.points[i + 1];
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy || 1;
+    const t = clamp(((p.x - ax) * dx + (p.y - ay) * dy) / len2, 0, 1);
+    const d = Math.hypot(ax + dx * t - p.x, ay + dy * t - p.y);
+    if (d < bestDist) {
+      bestDist = d;
+      best = i;
+    }
+  }
+  pushUndo();
+  it.points.splice(best + 1, 0, [round1(p.x), round1(p.y)]);
+  save();
+  render();
+  setStatus('Point added — drag it to bend the line.');
+}
+
+function lineAtPoint(p) {
+  const it = strokeAtPoint(p);
+  return it && it.kind === 'line' ? it : null;
+}
+
 function syncRuleMenu() {
   for (const btn of document.querySelectorAll('.rule-style')) btn.setAttribute('aria-pressed', String(btn.dataset.style === ruleStyle));
   for (const btn of document.querySelectorAll('[data-rule-width]')) btn.setAttribute('aria-pressed', String(Number(btn.dataset.ruleWidth) === ruleWidth));
   for (const btn of document.querySelectorAll('.rule-ink')) btn.setAttribute('aria-pressed', String(btn.dataset.ink === ruleInk));
+  for (const btn of document.querySelectorAll('[data-line-end]')) btn.setAttribute('aria-pressed', String(btn.dataset.lineEnd === ruleEnds));
+  for (const btn of document.querySelectorAll('[data-line-dash]')) btn.setAttribute('aria-pressed', String(btn.dataset.lineDash === ruleDash));
 }
 
 function openRulePop(at) {
@@ -4591,6 +4916,8 @@ function openRulePop(at) {
     ruleStyle = first.line || 'straight';
     if (first.color) ruleInk = first.color;
     if (Number(first.width)) ruleWidth = Number(first.width);
+    ruleEnds = LINE_ENDS.includes(first.ends) ? first.ends : 'none';
+    ruleDash = LINE_DASHES.includes(first.dash) ? first.dash : 'solid';
   }
   const r = at ? { left: at.x, bottom: at.y } : $('#rule-caret').getBoundingClientRect();
   rulePop.hidden = false;
@@ -4840,6 +5167,24 @@ for (const btn of document.querySelectorAll('[data-rule-width]')) {
     syncRuleMenu();
     drawRulePreview();
     if (n) setStatus(`Line width set on ${n} line${n > 1 ? 's' : ''}.`);
+  });
+}
+for (const btn of document.querySelectorAll('[data-line-end]')) {
+  btn.addEventListener('click', () => {
+    ruleEnds = btn.dataset.lineEnd;
+    const n = restyleSelectedLines({ ends: ruleEnds });
+    syncRuleMenu();
+    drawRulePreview();
+    if (n) setStatus(`${LINE_END_NAMES[ruleEnds] || 'Ends'} on ${n} line${n > 1 ? 's' : ''}.`);
+  });
+}
+for (const btn of document.querySelectorAll('[data-line-dash]')) {
+  btn.addEventListener('click', () => {
+    ruleDash = btn.dataset.lineDash;
+    const n = restyleSelectedLines({ dash: ruleDash });
+    syncRuleMenu();
+    drawRulePreview();
+    if (n) setStatus(`${ruleDash === 'solid' ? 'Solid' : ruleDash === 'dashed' ? 'Dashed' : 'Dotted'} line on ${n} line${n > 1 ? 's' : ''}.`);
   });
 }
 for (const ink of INKS) {
@@ -5149,6 +5494,17 @@ stage.addEventListener('dblclick', (e) => {
   }
   if (e.target.closest('.note, .box')) return;
   if (tool !== 'select') return;
+  const handle = e.target.closest?.('.line-handle');
+  if (handle) {
+    removeLinePoint(handle.dataset.line, Number(handle.dataset.point));
+    return;
+  }
+  const hit = toWorld(e);
+  const line = lineAtPoint(hit);
+  if (line) {
+    addLinePoint(line, hit);
+    return;
+  }
   const p = toWorld(e);
   pushUndo();
   const note = makeNote(p.x - NOTE_W / 2, p.y - NOTE_H / 2);

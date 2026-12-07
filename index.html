@@ -7,7 +7,7 @@
     <meta name="description" content="A local-first idea board: write notes, circle them, drag them into boxes and link ideas together." />
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#1a1c20" />
-    <link rel="stylesheet" href="./app.css?v=44" />
+    <link rel="stylesheet" href="./app.css?v=45" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231a1c20'/%3E%3Crect x='7' y='7' width='8' height='8' fill='%23ffd166'/%3E%3Crect x='17' y='7' width='8' height='8' fill='%23ef6f6c'/%3E%3Crect x='7' y='17' width='8' height='8' fill='%236fb3ff'/%3E%3Crect x='17' y='17' width='8' height='8' fill='%238ad07a'/%3E%3C/svg%3E" />
   </head>
   <body data-surface="white" data-tool="select" data-sheet="base" data-tracing="0" data-film="0">
@@ -51,7 +51,7 @@
               <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M4.4 15.6 15.6 4.4"/><circle cx="4.4" cy="15.6" r="1.7"/><circle cx="15.6" cy="4.4" r="1.7"/></svg>
               <span class="tool-label">Line</span>
             </button>
-            <button class="tool caret" id="rule-caret" data-tip="Line style, ink and width" aria-label="Line style, ink and width" aria-haspopup="dialog" aria-expanded="false">▾</button>
+            <button class="tool caret" id="rule-caret" data-tip="Line style, ink, width, ends and pattern" aria-label="Line style, ink, width, ends and pattern" aria-haspopup="dialog" aria-expanded="false">▾</button>
           </span>
           <button class="tool" data-tool="eraser" data-tip="Erase ink (E)" aria-label="Erase ink (E)">
             <svg class="ico" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="M7.8 3.6 3.6 7.8a1.4 1.4 0 0 0 0 2l4.2 4.2h3.6l4.6-4.6a1.4 1.4 0 0 0 0-2l-4.2-4.2a1.4 1.4 0 0 0-2 0z"/><path d="M3.9 10.6h8.5"/></svg>
@@ -154,6 +154,17 @@
         <button type="button" class="rule-width" data-rule-width="2.6" aria-pressed="true">Regular</button>
         <button type="button" class="rule-width" data-rule-width="4.6">Bold</button>
       </div>
+      <div class="pen-row" id="rule-ends" role="group" aria-label="Line ends">
+        <button type="button" class="rule-chip" data-line-end="none" aria-pressed="true" data-tip="A plain line">None</button>
+        <button type="button" class="rule-chip" data-line-end="one" aria-pressed="false" data-tip="An arrowhead at the last point">Arrow end</button>
+        <button type="button" class="rule-chip" data-line-end="both" aria-pressed="false" data-tip="Arrowheads at both ends">Both</button>
+        <button type="button" class="rule-chip" data-line-end="dot" aria-pressed="false" data-tip="A round dot at the last point">Dot</button>
+      </div>
+      <div class="pen-row" id="rule-dashes" role="group" aria-label="Line pattern">
+        <button type="button" class="rule-chip" data-line-dash="solid" aria-pressed="true">Solid</button>
+        <button type="button" class="rule-chip" data-line-dash="dashed" aria-pressed="false">Dashed</button>
+        <button type="button" class="rule-chip" data-line-dash="dotted" aria-pressed="false">Dotted</button>
+      </div>
     </div>
 
     <div id="pen-pop" class="pen-pop" hidden>
@@ -183,6 +194,7 @@
         <div id="texts"></div>
         <svg id="ink" aria-hidden="true"></svg>
         <svg id="links" aria-hidden="true"></svg>
+        <svg id="line-handles" aria-hidden="true"></svg>
       </div>
       <!-- one group per sheet: its paper tint, then its marks, in sheet order -->
       <div id="world-sheets">
@@ -289,7 +301,8 @@
             <ul>
               <li><b>P</b> draws; the pen menu picks <b>pen, marker, fine tip or highlighter</b> and its ink.</li>
               <li><b>E</b> erases ink: drag across a stroke to lift it.</li>
-              <li>The <b>line</b> tool draws point to point; its <b>▾</b> picks <b>straight, squiggle, round or elbow</b>, ink and width. Select a line and open the same menu to restyle it after it is drawn.</li>
+              <li>The <b>line</b> tool draws point to point; its <b>▾</b> picks <b>straight, squiggle, round or elbow</b>, ink, width, <b>arrowheads</b> (one end, both, or a dot) and a <b>solid, dashed or dotted</b> pattern. Select a line and open the same menu to restyle it after it is drawn.</li>
+              <li>With a line selected, a small dot sits on each point it was drawn through: <b>drag</b> a dot to bend the line, <b>double-click</b> one to take it out, and double-click the line itself to add a point there.</li>
               <li><b>Sheet</b> at the bottom left picks where you draw: the board, <b>tracing paper</b>, or <b>clear film</b>. What you add stays on that sheet and is saved with the board.</li>
               <li>The two sheet icons beside the dropdown switch the <b>tracing paper</b> and the <b>clear film</b> on and off; <b>⧉</b> takes the sheet you are on off as a board of its own. Whatever sheet is showing can be touched — click, drag, resize or delete its notes from any sheet, and draw on it by choosing it in Sheet.</li>
               <li><b>G</b> boxes selected notes, <b>Shift+G</b> takes them back out as free items; <b>B</b> draws a box, <b>L</b> links two things.</li>
@@ -327,6 +340,6 @@
       <div class="rte-inks" id="inline-inks" role="group" aria-label="Text colour"></div>
     </div>
 
-    <script type="module" src="./js/app.js?v=87"></script>
+    <script type="module" src="./js/app.js?v=88"></script>
   </body>
 </html>

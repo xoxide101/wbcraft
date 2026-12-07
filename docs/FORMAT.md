@@ -125,12 +125,20 @@ colour. A `line` stroke is drawn point to point with an automatic style:
 
 ```json
 { "id": "r1", "type": "stroke", "kind": "line", "line": "squiggle",
+  "ends": "one", "dash": "dashed",
   "color": "#1f5fbf", "width": 2.6, "points": [[82, 152], [220, 146], [380, 154]] }
 ```
 
 `line` is `straight` (default), `squiggle` (small wobble), `round` (a flowing
 curve through the points) or `elbow` (right angles). The board, PNG and SVG all
 route the same points, so a line looks the same everywhere.
+
+A drawn line can be decorated like a link: `ends` is `none` (default), `one`
+(an arrowhead at the last point), `both` or `dot` (a filled dot at the last
+point), and `dash` is `solid` (default), `dashed` or `dotted`. The dash is sized
+from the line's `width`. Both fields are omitted when they hold their default,
+so an old line reads exactly as it did. The head is a second path and the dot a
+`<circle>` in the same SVG, and the PNG painter strokes the same geometry.
 
 Notes, writing and boxes can carry simple type styling, set by **Edit in
 dialog…**: `fontWeight` (400 or 700), `fontStyle` (`italic`), `underline`

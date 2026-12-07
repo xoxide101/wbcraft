@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.12.4.
+changes; the current one is 0.13.0.
 
-Pin a version instead: [0.12.4](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.12.4.zip),
+Pin a version instead: [0.13.0](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.13.0.zip),
+[0.12.4](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.12.4.zip),
 [0.12.3](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.12.3.zip),
 [0.12.2](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.12.2.zip),
 [0.12.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.12.1.zip),
@@ -217,10 +218,14 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
 - **Draw a line** with the line tool: click each point, then press Enter,
   double-click or right-click to finish (Esc throws the draft away). The **▾**
   beside the tool chooses **straight**, **squiggle**, **round** (flowing) or
-  **elbow** lines, plus ink and width. Select a line and open that **▾** (or
+  **elbow** lines, plus ink, width, **arrowheads** (one end, both, or a dot) and
+  a **solid, dashed or dotted** pattern. Select a line and open that **▾** (or
   right-click → **Line style…**) to restyle it afterwards; the menu shows the
   line's current look. Lines go on the current sheet like ink, export to
-  SVG/PNG and undo as one step.
+  SVG/PNG with the same heads and dashes, and undo as one step.
+- **Bend a line** once it is drawn: with the line selected, drag any of the
+  small dots on its points, double-click a dot to remove that point, or
+  double-click the line to add a point there.
 - Write straight on the surface with W (no note), select the writing with the
   marquee or the pen, and right-click it to turn it into a note.
 - Right-click (or long-press on touch) anywhere for the menu: write here, add a

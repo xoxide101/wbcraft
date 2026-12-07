@@ -188,6 +188,8 @@ function normItem(raw, layerOverride) {
       if (raw.kind === 'line') {
         it.kind = 'line';
         it.line = ['straight', 'squiggle', 'round', 'elbow'].includes(raw.line) ? raw.line : 'straight';
+        it.ends = ['none', 'one', 'both', 'dot'].includes(raw.ends) ? raw.ends : 'none';
+        it.dash = ['solid', 'dashed', 'dotted'].includes(raw.dash) ? raw.dash : 'solid';
       }
       break;
     }

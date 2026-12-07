@@ -3,6 +3,23 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.13.0
+
+- **Lines get ends and patterns.** A drawn line can now finish in an
+  **arrowhead**, at **both ends**, or in a **dot**, and can be **solid**,
+  **dashed** or **dotted** — the same vocabulary links already had. The options
+  live in the line tool's **▾** next to the style and width, the draft shows
+  them while you draw, and selecting a line and opening the same menu restyles
+  it in place as one undo step. The pattern is sized from the line's own width,
+  so a thin line gets a fine dash and a bold one a bold dash. Ends and patterns
+  are part of the item, so they survive reloads, the board JSON, the shared API
+  and both exports (SVG paths and PNG pixels draw the same heads and dots).
+- **Bend a line after drawing it.** With a line selected, a small dot sits on
+  every point it was drawn through: drag a dot to move that point, double-click
+  a dot to take it out (a line keeps at least two), and double-click the line
+  itself to add a point where you clicked. The line follows the pointer while
+  you drag, and the whole bend is one undo step.
+
 ## 0.12.4
 
 - **Restyle a line after it is drawn.** Click a line with the select tool (or
