@@ -2547,6 +2547,81 @@ function setItemLayer(it, layer) {
 
 // Right-click → make a note (or anything selected) part of the tracing paper or
 // clear film. The sheet is switched on so the item does not just disappear.
+function copySelectionToSheet(layer) {
+  const b = board();
+  const sheet = sheetOf(b, layer);
+  if (!sheet) return;
+  const bundle = bundleSelection();
+  if (!bundle || !bundle.items.length) return;
+  const raw = b.items.filter((it) => bundle.rawIds.has(it.id));
+  const idMap = new Map(raw.map((it) => [it.id, uid()]));
+  pushUndo();
+  const created = [];
+  for (const orig of raw) {
+    const copy = JSON.parse(JSON.stringify(orig));
+    copy.id = idMap.get(orig.id);
+    if (layer === 'base') delete copy.layer;
+    else copy.layer = layer;
+    if (copy.boxId && idMap.has(copy.boxId)) copy.boxId = idMap.get(copy.boxId);
+    if (copy.type === 'arrow') {
+      if (copy.from && idMap.has(copy.from)) copy.from = idMap.get(copy.from);
+      if (copy.to && idMap.has(copy.to)) copy.to = idMap.get(copy.to);
+    }
+    b.items.push(copy);
+    boardIndex.onAdd(b, copy);
+    created.push(copy.id);
+  }
+  if (layer !== 'base' && !sheet.shown) sheet.shown = true;
+  selection = new Set(created);
+  save();
+  render();
+  const targetLabel = layer === 'base' ? 'the board' : sheet.name.toLowerCase();
+  setStatus(`Copied ${created.length} item${created.length === 1 ? '' : 's'} to ${targetLabel}.`);
+}
+
+function commitSheetToBoard(fromLayer, move = false) {
+  const b = board();
+  if (!fromLayer || fromLayer === 'base') return;
+  const srcItems = b.items.filter((it) => layerOf(it) === fromLayer);
+  if (!srcItems.length) return setStatus(`Nothing on ${sheetName(fromLayer)} yet.`);
+  pushUndo();
+  if (move) {
+    for (const it of srcItems) {
+      delete it.layer;
+      forgetItem(it.id);
+    }
+    setStatus(`Moved ${srcItems.length} item${srcItems.length === 1 ? '' : 's'} from ${sheetName(fromLayer)} to the board.`);
+  } else {
+    const idMap = new Map(srcItems.map((it) => [it.id, uid()]));
+    for (const orig of srcItems) {
+      const copy = JSON.parse(JSON.stringify(orig));
+      copy.id = idMap.get(orig.id);
+      delete copy.layer;
+      if (copy.boxId && idMap.has(copy.boxId)) copy.boxId = idMap.get(copy.boxId);
+      if (copy.type === 'arrow') {
+        if (copy.from && idMap.has(copy.from)) copy.from = idMap.get(copy.from);
+        if (copy.to && idMap.has(copy.to)) copy.to = idMap.get(copy.to);
+      }
+      b.items.push(copy);
+      boardIndex.onAdd(b, copy);
+    }
+    setStatus(`Copied ${srcItems.length} item${srcItems.length === 1 ? '' : 's'} from ${sheetName(fromLayer)} to the board.`);
+  }
+  save();
+  render();
+}
+
+function carrySheetToHolder(layer) {
+  const b = board();
+  const sheetItems = b.items.filter((it) => layerOf(it) === layer);
+  if (!sheetItems.length) return setStatus(`Nothing on ${sheetName(layer)} to carry.`);
+  selection = new Set(sheetItems.map((it) => it.id));
+  if (studioDock) {
+    studioDock.copyToHolder();
+    setStatus(`Saved ${sheetName(layer)} (${sheetItems.length} items) to Holder — switch to any board and pull it back!`);
+  }
+}
+
 function moveSelectionToSheet(layer) {
   const b = board();
   const sheet = sheetOf(b, layer);
@@ -4185,9 +4260,18 @@ function menuGroupsAt(p, itemEl) {
   if (sel.length) {
     const layers = new Set(sel.map((it) => it.layer || 'base'));
     const one = layers.size === 1 ? [...layers][0] : '';
-    if (one !== 'tracing') actions.push({ label: 'Make into tracing paper', action: () => moveSelectionToSheet('tracing') });
-    if (one !== 'film') actions.push({ label: 'Make into clear film', action: () => moveSelectionToSheet('film') });
-    if (one !== 'base') actions.push({ label: 'Put back on the board', action: () => moveSelectionToSheet('base') });
+    if (one !== 'base') {
+      actions.push({ label: 'Copy to board', hint: 'Keep overlay', action: () => copySelectionToSheet('base') });
+      actions.push({ label: 'Move to board', hint: 'Commit', action: () => moveSelectionToSheet('base') });
+    }
+    if (one !== 'tracing') {
+      actions.push({ label: 'Copy to tracing paper', action: () => copySelectionToSheet('tracing') });
+      actions.push({ label: 'Move to tracing paper', action: () => moveSelectionToSheet('tracing') });
+    }
+    if (one !== 'film') {
+      actions.push({ label: 'Copy to clear film', action: () => copySelectionToSheet('film') });
+      actions.push({ label: 'Move to clear film', action: () => moveSelectionToSheet('film') });
+    }
   }
   if (sel.length) {
     actions.push({ label: 'Copy to Holder', hint: '⭐', action: () => studioDock?.copyToHolder() });
@@ -6168,6 +6252,8 @@ proTools = initProTools({
     save();
   },
   addNewSheet: () => addSheet(),
+  commitSheetToBoard,
+  carrySheetToHolder,
   onUndo: undo,
   onRedo: redo,
   pushUndo,
@@ -6237,6 +6323,10 @@ installCommands({
   addMaterial,
   runArrange,
   studioDock,
+  copySelectionToSheet,
+  moveSelectionToSheet,
+  commitSheetToBoard,
+  carrySheetToHolder,
   select: selectIds,
   setLayer: setItemLayer,
   addBoard: addBoardFromJson,

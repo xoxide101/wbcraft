@@ -19,6 +19,8 @@ export function initProTools(ctx) {
     toggleSheetVisibility,
     setSheetOpacity,
     addNewSheet,
+    commitSheetToBoard,
+    carrySheetToHolder,
     onUndo,
     onRedo,
     pushUndo,
@@ -167,6 +169,25 @@ export function initProTools(ctx) {
       opWrap.append(opIn, opLbl);
 
       row.append(nameBtn, eyeBtn, opWrap);
+      if (s.kind !== 'board' && commitSheetToBoard && carrySheetToHolder) {
+        const acts = document.createElement('div');
+        acts.className = 'fc-layer-acts';
+        const mk = (lbl, title, fn) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'fc-mini-pill';
+          b.textContent = lbl;
+          b.title = title;
+          b.addEventListener('click', () => { fn(); renderLayers(); });
+          return b;
+        };
+        acts.append(
+          mk('Copy→Board', 'Copy all items on this sheet down to the Board (keeps overlay)', () => commitSheetToBoard(s.id, false)),
+          mk('Move→Board', 'Move all items on this sheet down to the Board', () => commitSheetToBoard(s.id, true)),
+          mk('⭐ Carry', 'Save this whole overlay sheet to Holder to use on other boards', () => carrySheetToHolder(s.id)),
+        );
+        row.append(acts);
+      }
       layersList.appendChild(row);
     }
   }

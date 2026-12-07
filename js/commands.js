@@ -533,6 +533,28 @@ export function installCommands(host) {
       const ok = Boolean(host.studioDock?.pullFromHolder?.(entry.id, { move: Boolean(args.move), at }));
       return { ok, name: entry.name };
     },
+
+    'sheet.copyTo'(args = {}) {
+      if (Array.isArray(args.ids) && args.ids.length) host.select(args.ids);
+      host.copySelectionToSheet(text(args.layer, 'base'));
+      return { ok: true };
+    },
+
+    'sheet.moveTo'(args = {}) {
+      if (Array.isArray(args.ids) && args.ids.length) host.select(args.ids);
+      host.moveSelectionToSheet(text(args.layer, 'base'));
+      return { ok: true };
+    },
+
+    'sheet.commitAll'(args = {}) {
+      host.commitSheetToBoard(text(args.fromLayer, 'tracing'), Boolean(args.move));
+      return { ok: true };
+    },
+
+    'sheet.carry'(args = {}) {
+      host.carrySheetToHolder(text(args.layer, 'tracing'));
+      return { ok: true };
+    },
   };
 
   const board = {

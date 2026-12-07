@@ -2735,3 +2735,17 @@ body[data-surface="black"] #menu {
   user-select: text;
   -webkit-user-select: text;
 }
+
+/* Overlay Sheet Copy/Move/Carry Actions in Layers Drawer */
+.fc-layer-acts {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 2px;
+}
+.fc-layer-acts .fc-mini-pill {
+  min-height: 26px;
+  padding: 2px 7px;
+  font-size: 10.5px;
+}
