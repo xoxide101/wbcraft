@@ -3,6 +3,18 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.7.2.5
+
+- **Middle-button panning no longer dies after one gesture.** A Windows browser
+  answers a middle press with its own autoscroll and can swallow the
+  `pointerup`, which left the hand tool holding a gesture that had already
+  finished: the first pan worked and every later middle press was ignored until
+  a reload. A press now replaces an old gesture instead of being refused, a
+  `pointercancel` no longer counts as the end of the pan, and the compat
+  `mouseup` / `mousemove` events end or carry the drag when the pointer path
+  goes quiet. A drag whose pointerup was lost is cleared too, so it cannot block
+  the hand tool either.
+
 ## 0.7.2.4
 
 - **One rule for frames and containers.** A titled frame, an imported container,

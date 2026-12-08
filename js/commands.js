@@ -639,7 +639,7 @@ export function installCommands(host) {
   };
 
   const board = {
-    version: '0.7.2.4',
+    version: '0.7.2.5',
     commands: Object.keys(commands).sort(),
     run(name, args = {}) {
       const fn = commands[name];

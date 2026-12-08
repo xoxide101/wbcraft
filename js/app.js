@@ -7712,6 +7712,12 @@ window.addEventListener('pointercancel', (e) => {
 // pointermove keeps coming either way, and capture keeps the drag when the
 // cursor leaves the board. Blocking the press's default keeps the autoscroll
 // arrows, middle-click paste and the compat mouse events away.
+//
+// The gesture also has to heal itself: the same autoscroll can swallow the
+// pointerup, and one lost ending used to leave the hand tool wedged so that no
+// later middle press did anything. So a press replaces an old gesture instead
+// of being refused, a lost drag is cleared, and the compat mouse events finish
+// or carry the pan when the pointer path goes quiet.
 let middlePan = null;
 
 function middlePanZone(target) {
@@ -7722,14 +7728,24 @@ function middlePanZone(target) {
   return el.closest('#stage');
 }
 
-function moveMiddlePan(e) {
-  if (!middlePan || e.pointerId !== middlePan.pointerId) return;
+function panTo(clientX, clientY) {
   const b = board();
   if (!b) return;
-  b.view.x = middlePan.viewX + (e.clientX - middlePan.startX);
-  b.view.y = middlePan.viewY + (e.clientY - middlePan.startY);
+  b.view.x = middlePan.viewX + (clientX - middlePan.startX);
+  b.view.y = middlePan.viewY + (clientY - middlePan.startY);
   middlePan.moved = true;
+  document.body.classList.add('panning');
   applyView();
+}
+
+function moveMiddlePan(e) {
+  if (!middlePan || e.pointerId !== middlePan.pointerId) return;
+  // A move that reports the button is up means its pointerup never arrived.
+  if (e.buttons !== undefined && !(e.buttons & 4)) {
+    endMiddlePan(null);
+    return;
+  }
+  panTo(e.clientX, e.clientY);
   e.preventDefault();
 }
 
@@ -7749,10 +7765,18 @@ function endMiddlePan(e) {
 // Capture on the stage, so a press that lands on a note, a label or editable
 // text still pans, and the item never starts a drag of its own.
 stage.addEventListener('pointerdown', (e) => {
-  if (e.button !== 1 || middlePan || drag) return;
+  if (e.button !== 1) return;
   if (!middlePanZone(e.target)) return;
   const b = board();
   if (!b) return;
+  if (middlePan) endMiddlePan(null);
+  // A pointerup the browser ate leaves a drag half-finished, and the hand tool
+  // must not stay wedged behind it. While the left button is really down, that
+  // drag is live, so leave it alone.
+  if (drag) {
+    if (e.buttons & 1) return;
+    abortGesture();
+  }
   e.preventDefault();
   middlePan = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, viewX: b.view.x, viewY: b.view.y, moved: false };
   document.body.classList.add('panning');
@@ -7760,8 +7784,25 @@ stage.addEventListener('pointerdown', (e) => {
 }, true);
 window.addEventListener('pointermove', moveMiddlePan, true);
 window.addEventListener('pointerup', endMiddlePan, true);
-window.addEventListener('pointercancel', endMiddlePan, true);
-window.addEventListener('blur', () => endMiddlePan(null));
+// pointercancel is deliberately not an ending: that is the browser taking the
+// press for its own autoscroll. The mouse events below finish the gesture or
+// carry it on, whichever the engine keeps sending.
+window.addEventListener('mousemove', (e) => {
+  if (!middlePan) return;
+  if (!(e.buttons & 4)) {
+    endMiddlePan(null);
+    return;
+  }
+  panTo(e.clientX, e.clientY);
+}, true);
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 1) endMiddlePan(null);
+}, true);
+window.addEventListener('blur', () => {
+  // Losing focus mid-gesture is not the end of it: a move that still reports
+  // the middle button carries on, and a released button ends it.
+  if (middlePan) document.body.classList.remove('panning');
+});
 
 // Belt and braces for engines that still dispatch a compatibility mousedown (or
 // an auxclick) after the middle press: none of them may run a default action.
