@@ -1,7 +1,46 @@
 # Follow-ups
 
-Ideas that came out of the 0.7.2.4 review, in the order they are worth doing.
-None of them are shipped yet.
+Ideas that came out of the 0.7.2.4 and 0.7.2.5 reviews, in the order they are
+worth doing. None of them are shipped yet.
+
+## Proving the hand tool
+
+- **Reproduce the report on the reporter's browser.** The 0.7.2.5 fix rests on a
+  chain of reasoning, not a sighting: no Windows engine was available, so "the
+  pan dies after one gesture" was never watched happening. Run the sequence by
+  hand on Chrome and Edge on Windows — middle-drag, release the button outside
+  the window, move back in, middle-drag again, alt-tab mid-drag — and write down
+  what actually happened in a `docs/TESTING.md` browser matrix, release by
+  release. A release note that says "no longer dies" should be backed by that
+  row.
+- **A `?selftest=1` gesture check.** Because the app has no dependencies, the
+  only place a browser test can run is the app itself: a hidden route that
+  synthesises press → cancel → press and press → lost `pointerup` sequences,
+  then asserts the view moved by the drag delta and `body.panning` cleared. It
+  would take ten seconds to run on the machine that has the bug, and it needs no
+  test runner or download.
+- **Show the hand-tool state.** A status-bar line while the middle button is
+  down ("Middle button: drag to move the board") makes a wedged gesture visible
+  instead of silent, and gives the next report something concrete to quote.
+
+## Gesture state, properly owned
+
+- **Give a drag an owner.** `drag` carries no pointer or device identity, so
+  nothing can tell a live drag from one whose `pointerup` was swallowed. Store
+  the `pointerId` and `pointerType` that started it, end it only for that
+  pointer, and the same stale check used by the middle button can protect the
+  hand tool, resize handles and boxing.
+- **The hand-tool pan still follows the cursor after a lost `pointerup`.**
+  `onMove` has no `buttons` check, so a `startPan` drag whose release went
+  missing keeps panning on plain hover. Give it the same "button is up, so end
+  here" rule the middle gesture now has.
+- **One owner for the `panning` class.** Start, move, cancel, blur and both end
+  paths write it today; a single `endGesture()` that clears state, class and
+  capture would remove the ways they can disagree.
+- **Extract the pointer layer.** Gestures live inside the 8,500-line
+  `js/app.js`. `js/core/` already holds `groups`, `arrange`, `layout` and
+  `studio-dock`; a `js/core/gestures.js` (press/move/end, capture, stale rules)
+  would give the next bug a single file to land in.
 
 ## Correctness first
 
