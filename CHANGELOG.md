@@ -5,15 +5,15 @@ and in the zip name. They should always say the same number.
 
 ## 0.7.2.5
 
-- **Middle-button panning no longer dies after one gesture.** A Windows browser
-  answers a middle press with its own autoscroll and can swallow the
-  `pointerup`, which left the hand tool holding a gesture that had already
-  finished: the first pan worked and every later middle press was ignored until
-  a reload. A press now replaces an old gesture instead of being refused, a
-  `pointercancel` no longer counts as the end of the pan, and the compat
-  `mouseup` / `mousemove` events end or carry the drag when the pointer path
-  goes quiet. A drag whose pointerup was lost is cleared too, so it cannot block
-  the hand tool either.
+- **Middle-button panning no longer dies after one gesture.** A `pointerup`
+  released over another window can be swallowed, which left the hand tool
+  holding a gesture that had already finished: the first pan worked and every
+  later middle press was ignored until a reload, while the next hover dragged
+  the board to the cursor. A middle press now replaces the stray gesture instead
+  of being refused, and a move that reports the button is already up ends it
+  where the cursor is.
+- **A half-finished drag is cleared** when the hand tool is pressed with no
+  button down, so a swallowed `pointerup` cannot wedge selection either.
 
 ## 0.7.2.4
 
