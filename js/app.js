@@ -2869,6 +2869,7 @@ function beginLabelEdit(el, item) {
 function startPan(e) {
   drag = {
     mode: 'pan',
+    pointerId: e.pointerId,
     startClient: { x: e.clientX, y: e.clientY },
     view: { x: board().view.x, y: board().view.y },
   };
@@ -3958,6 +3959,16 @@ function onMove(e) {
   }
   if (drag) {
     if (drag.mode === 'pan') {
+      if (drag.pointerId !== undefined && e.pointerId !== drag.pointerId) return;
+      // A pan whose pointerup went missing (released over another window, say)
+      // has no button down and must not keep panning on hover. End it here, at
+      // the cursor, instead of letting it follow every later move.
+      if (e.buttons !== undefined && !(e.buttons & 1)) {
+        drag = null;
+        document.body.classList.remove('panning');
+        save();
+        return;
+      }
       board().view.x = drag.view.x + (e.clientX - drag.startClient.x);
       board().view.y = drag.view.y + (e.clientY - drag.startClient.y);
       applyView();

@@ -3,6 +3,20 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.7.2.6
+
+- **The hand tool stops when its button does.** Dragging the board with the hand
+  tool and releasing outside the window could leave the drag following the
+  cursor, panning on every hover with no button down. A move that reports the
+  button already up now ends the pan where the cursor is, and a pan only follows
+  the pointer that started it.
+- **`index.html?selftest=1` checks the gestures themselves.** A small panel
+  drives the real listeners with the sequences that broke the hand tool — a
+  middle press whose `pointerup` never arrives, a hover after one, a cancelled
+  press, and the hand tool's own drag — and says pass or fail per case. It needs
+  no install or test runner, so it can be run on the browser that has the bug,
+  and it leaves the board view where it found it.
+
 ## 0.7.2.5
 
 - **Middle-button panning no longer dies after one gesture.** A `pointerup`

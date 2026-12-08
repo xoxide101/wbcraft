@@ -385,6 +385,11 @@
       <div class="rte-inks" id="inline-inks" role="group" aria-label="Text colour"></div>
     </div>
 
-    <script type="module" src="./js/app.js?v=138"></script>
+    <script type="module" src="./js/app.js?v=139"></script>
+    <script type="module">
+      // The gesture self-check is a diagnostic route, so it is fetched only
+      // when asked for: open index.html?selftest=1.
+      if (new URLSearchParams(location.search).has('selftest')) import('./js/selftest.js?v=1');
+    </script>
   </body>
 </html>

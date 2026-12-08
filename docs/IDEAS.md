@@ -1,7 +1,7 @@
 # Follow-ups
 
 Ideas that came out of the 0.7.2.4 and 0.7.2.5 reviews, in the order they are
-worth doing. None of them are shipped yet.
+worth doing. Each one says when it ships.
 
 ## Proving the hand tool
 
@@ -13,7 +13,7 @@ worth doing. None of them are shipped yet.
   what actually happened in a `docs/TESTING.md` browser matrix, release by
   release. A release note that says "no longer dies" should be backed by that
   row.
-- **A `?selftest=1` gesture check.** Because the app has no dependencies, the
+- **A `?selftest=1` gesture check.** *(shipped in 0.7.2.6)* Because the app has no dependencies, the
   only place a browser test can run is the app itself: a hidden route that
   synthesises press → cancel → press and press → lost `pointerup` sequences,
   then asserts the view moved by the drag delta and `body.panning` cleared. It
@@ -31,9 +31,9 @@ worth doing. None of them are shipped yet.
   pointer, and the same stale check used by the middle button can protect the
   hand tool, resize handles and boxing.
 - **The hand-tool pan still follows the cursor after a lost `pointerup`.**
-  `onMove` has no `buttons` check, so a `startPan` drag whose release went
-  missing keeps panning on plain hover. Give it the same "button is up, so end
-  here" rule the middle gesture now has.
+  *(fixed in 0.7.2.6)* `onMove` had no `buttons` check, so a `startPan` drag
+  whose release went missing kept panning on plain hover. It now ends where the
+  cursor is, and only follows the pointer that started it.
 - **One owner for the `panning` class.** Start, move, cancel, blur and both end
   paths write it today; a single `endGesture()` that clears state, class and
   capture would remove the ways they can disagree.

@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.7.2.5.
+changes; the current one is 0.7.2.6.
 
-Pin a version instead: [0.7.2.5](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.5.zip),
+Pin a version instead: [0.7.2.6](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.6.zip),
+[0.7.2.5](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.5.zip),
 [0.7.2.4](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.4.zip),
 [0.7.2.3](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.3.zip),
 [0.7.2.2](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.2.zip),
