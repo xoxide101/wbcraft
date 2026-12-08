@@ -8,9 +8,10 @@ step, no dependencies, no server — open it and start writing.
 
 **[Download wbcraft-latest.zip](https://github.com/xoxide101/wbcraft/raw/refs/heads/main/build/wbcraft-latest.zip)**
 — the newest build. This file is replaced on every release, so the link never
-changes; the current one is 0.7.2.3.
+changes; the current one is 0.7.2.4.
 
-Pin a version instead: [0.7.2.3](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.3.zip),
+Pin a version instead: [0.7.2.4](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.4.zip),
+[0.7.2.3](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.3.zip),
 [0.7.2.2](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.2.zip),
 [0.7.2.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.2.1.zip),
 [0.7.1](https://github.com/xoxide101/wbcraft/raw/main/build/wbcraft-0.7.1.zip),
@@ -252,7 +253,9 @@ Full endpoint table, item shapes, agent recipes and the merge rules:
   are drawing on, never the marks under the paper or on the film.
 - **Frames.** **Frame the selection** wraps what you picked in a titled
   container: the title sits in a bar across the top, the frame stays behind what
-  is inside it, and dragging the frame carries its contents.
+  is inside it, and dragging the frame carries its contents. A frame is a holder
+  like a container or swimlane, so **Hold what’s inside** also detaches it, and
+  **Export frame as PNG / SVG** writes the frame with everything in it.
 - **Props that scale.** Resize a binder, spiral pad, tablet or a stack and its
   spine, rings, wire, bezel, glue band and label grow with it, in the board and
   in the SVG export.

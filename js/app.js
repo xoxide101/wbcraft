@@ -31,6 +31,7 @@ import {
 import { alignItems, distributeItems, matchSize } from './core/arrange.js?v=1';
 import { initStudioDock } from './core/studio-dock.js?v=2';
 import { initProTools } from './core/protools.js?v=1';
+import { centerInside, holdsInside, isHolder } from './core/groups.js?v=2';
 
 const NOTE_W = 190;
 const NOTE_H = 150;
@@ -2895,28 +2896,48 @@ function selectDown(e, itemEl) {
   if (b.items.length === 0) setStatus('Empty board — press N and click to start writing.');
 }
 
-function startMove(e) {
-  const b = board();
-  const ids = new Set(selection);
+// What a holder carries: its bound items plus anything whose centre sits
+// inside it on the same sheet. One rule for containers, swimlanes, frames and
+// file folders, shared with the group explorer and the frame export.
+function heldBy(holder, ids) {
+  const out = [];
+  if (!holdsInside(holder)) return out;
+  for (const child of board().items) {
+    if (ids.has(child.id) || child.type === 'arrow' || child.type === 'stroke') continue;
+    if (child.boxId === holder.id) {
+      out.push(child.id);
+      continue;
+    }
+    if (child.w == null || child.h == null) continue;
+    if (layerOf(child) !== layerOf(holder)) continue;
+    if (centerInside(child, holder)) out.push(child.id);
+  }
+  return out;
+}
+
+// Holders nest, and a frame can sit before or after its parent in the item
+// list, so grow the carried set until nothing new is found. Otherwise dragging
+// an outer frame leaves the contents of a nested frame behind.
+function carryAll(ids) {
   const carried = new Set();
-  for (const it of b.items) {
-    if (it.type !== 'box' || !ids.has(it.id)) continue;
-    const isHolder = Boolean((it.container || it.shape === 'swimlane' || it.frame) && it.holdInside !== false);
-    for (const child of b.items) {
-      if (ids.has(child.id) || child.type === 'arrow' || child.type === 'stroke') continue;
-      if (it.holdInside !== false && child.boxId === it.id) {
-        ids.add(child.id);
-        carried.add(child.id);
-      } else if (isHolder && child.w != null && child.h != null && layerOf(child) === layerOf(it)) {
-        const cx = child.x + child.w / 2;
-        const cy = child.y + child.h / 2;
-        if (cx >= it.x && cx <= it.x + it.w && cy >= it.y && cy <= it.y + it.h) {
-          ids.add(child.id);
-          carried.add(child.id);
-        }
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const it of board().items) {
+      if (it.type !== 'box' || !ids.has(it.id)) continue;
+      for (const id of heldBy(it, ids)) {
+        ids.add(id);
+        carried.add(id);
+        grew = true;
       }
     }
   }
+  return carried;
+}
+
+function startMove(e) {
+  const ids = new Set(selection);
+  const carried = carryAll(ids);
   drag = {
     mode: 'move',
     start: toWorld(e),
@@ -3065,10 +3086,15 @@ function applyStackOrder(b) {
       if (!el) continue;
       const layer = layerOf(it);
       if (!buckets.has(layer)) buckets.set(layer, []);
-      buckets.get(layer).push(el);
+      // Frames are backgrounds, so they always sit behind the other boxes —
+      // however they entered the board (menu, import or a saved file).
+      buckets.get(layer).push({ el, back: type === 'box' && Boolean(it.frame) });
     }
     return buckets;
   };
+  const inPaintOrder = (entries) => entries
+    .sort((a, b) => Number(b.back) - Number(a.back))
+    .map((entry) => entry.el);
   for (const [type, elsMap, key] of [
     ['image', imageEls, 'images'],
     ['box', boxEls, 'boxes'],
@@ -3076,10 +3102,10 @@ function applyStackOrder(b) {
     ['text', textEls, 'texts'],
     ['stroke', inkEls, 'ink'],
   ]) {
-    for (const [layer, els] of byKind(type, elsMap)) restack(sheetWorld(layer)[key], els);
+    for (const [layer, entries] of byKind(type, elsMap)) restack(sheetWorld(layer)[key], inPaintOrder(entries));
   }
   // boxes draw as a shape too, in the same pile as the box element
-  for (const [layer, els] of byKind('box', shapeEls)) restack(sheetWorld(layer).shapes, els);
+  for (const [layer, entries] of byKind('box', shapeEls)) restack(sheetWorld(layer).shapes, inPaintOrder(entries));
   const links = new Map();
   for (const it of b.items) {
     if (it.type !== 'arrow') continue;
@@ -4267,7 +4293,7 @@ function commentWhen(at) {
 }
 
 function commentMessage(text, by, at, lead) {
-  const wrap = document.createElement(lead ? 'article' : 'article');
+  const wrap = document.createElement('article');
   wrap.className = `comment-msg${lead ? ' lead' : ''}`;
   const who = document.createElement('span');
   who.className = 'comment-by';
@@ -4346,8 +4372,11 @@ function openCommentPopover(id) {
   del.type = 'button';
   del.textContent = 'Delete';
   del.addEventListener('click', () => {
+    // A remote sync may have replaced the board object since the popover
+    // opened, so delete from the live one (as Reply and Resolve do).
+    const now = board();
     pushUndo();
-    b.comments = (b.comments || []).filter((x) => x.id !== id);
+    now.comments = (now.comments || []).filter((x) => x.id !== id);
     save();
     render();
     closeCommentPopover();
@@ -4407,7 +4436,14 @@ function addComment() {
 // else, and dragging it carries whatever is inside it (see startMove).
 function addFrame() {
   const b = board();
-  const picked = [...selection].map(itemById).filter((it) => it && it.type !== 'arrow');
+  // A holder only carries what is on its own sheet, so a frame follows the
+  // active sheet and says how many items it left behind rather than promising
+  // to move a mixed-sheet selection together.
+  const all = [...selection].map(itemById).filter((it) => it && it.type !== 'arrow' && it.type !== 'stroke');
+  const active = activeLayer();
+  const onSheet = all.filter((it) => layerOf(it) === active);
+  const picked = onSheet.length ? onSheet : all;
+  const frameLayer = picked.length ? layerOf(picked[0]) : active;
   let box;
   if (picked.length) {
     let minX = Infinity;
@@ -4452,9 +4488,9 @@ function addFrame() {
     stroke: 'rgba(60, 56, 48, 0.34)',
     fill: 'rgba(255, 253, 248, 0.62)',
   };
-  if (activeLayer() !== 'base') {
-    frame.layer = activeLayer();
-    if (sheetOf(b, frame.layer)?.side === 'back') frame.side = 'back';
+  if (frameLayer !== 'base') {
+    frame.layer = frameLayer;
+    if (sheetOf(b, frameLayer)?.side === 'back') frame.side = 'back';
   }
   pushUndo();
   b.items.unshift(frame);
@@ -4463,8 +4499,9 @@ function addFrame() {
   applySelection();
   render();
   save();
+  const left = all.length - picked.length;
   setStatus(picked.length
-    ? `Frame around ${picked.length} ${picked.length === 1 ? 'item' : 'items'} — drag it to move them together.`
+    ? `Frame around ${picked.length} ${picked.length === 1 ? 'item' : 'items'} on ${sheetName(frameLayer)} — drag it to move them together.${left ? ` ${left} on another sheet stayed put.` : ''}`
     : 'Frame added — drag its title bar to carry what you put inside.');
 }
 
@@ -4474,23 +4511,42 @@ const API_ROOT = new URL('api/', location.href);
 
 // The list is only useful if you can see what a save would put back, so the
 // server counts the difference against the live boards for each snapshot.
+function diffMarks(add, remove, changed, one, many) {
+  const marks = [];
+  if (add) marks.push(`+${add}`);
+  if (remove) marks.push(`−${remove}`);
+  if (changed) marks.push(`~${changed}`);
+  if (!marks.length) return '';
+  const total = (add || 0) + (remove || 0) + (changed || 0);
+  return `${marks.join(' ')} ${total === 1 ? one : many}`;
+}
+
 function describeHistoryDiff(diff) {
   if (!diff) return '';
-  const group = (add, remove, changed, one, many) => {
-    const marks = [];
-    if (add) marks.push(`+${add}`);
-    if (remove) marks.push(`−${remove}`);
-    if (changed) marks.push(`~${changed}`);
-    if (!marks.length) return '';
-    const total = (add || 0) + (remove || 0) + (changed || 0);
-    return `${marks.join(' ')} ${total === 1 ? one : many}`;
-  };
   const parts = [
-    group(diff.add, diff.remove, diff.changed, 'shape', 'shapes'),
-    group(diff.commentsAdd, diff.commentsRemove, diff.commentsChanged, 'comment', 'comments'),
-    group(diff.boardsAdd, diff.boardsRemove, 0, 'board', 'boards'),
+    diffMarks(diff.add, diff.remove, diff.changed, 'shape', 'shapes'),
+    diffMarks(diff.commentsAdd, diff.commentsRemove, diff.commentsChanged, 'comment', 'comments'),
+    diffMarks(diff.boardsAdd, diff.boardsRemove, 0, 'board', 'boards'),
+    diff.metaChanged ? `~${diff.metaChanged} board setting${diff.metaChanged === 1 ? '' : 's'}` : '',
   ].filter(Boolean);
   return parts.length ? `restore: ${parts.join(' · ')}` : 'matches the board now';
+}
+
+// Which boards the restore would touch, so a multi-board document does not
+// reduce to one anonymous count.
+function describeHistoryBoards(diff) {
+  const rows = (diff?.byBoard || []).map((r) => {
+    const counts = [
+      diffMarks(r.add, r.remove, r.changed, 'shape', 'shapes'),
+      diffMarks(r.commentsAdd, r.commentsRemove, r.commentsChanged, 'comment', 'comments'),
+      r.meta ? 'settings' : '',
+      r.board ? (r.add || r.commentsAdd ? 'added' : 'removed') : '',
+    ].filter(Boolean);
+    if (!counts.length) return '';
+    return `${(r.name || 'board').slice(0, 28)}: ${counts.join(' · ')}`;
+  }).filter(Boolean);
+  if (rows.length < 2) return '';
+  return rows.slice(0, 3).join('  ·  ') + (rows.length > 3 ? `  ·  +${rows.length - 3} more` : '');
 }
 
 async function openHistory() {
@@ -4551,6 +4607,13 @@ async function openHistory() {
     const main = document.createElement('div');
     main.className = 'history-main';
     main.append(what, sub);
+    const boards = describeHistoryBoards(row.diff);
+    if (boards) {
+      const byBoard = document.createElement('span');
+      byBoard.className = 'history-diff history-boards';
+      byBoard.textContent = boards;
+      main.append(byBoard);
+    }
     item.append(when, main, btn);
     list.append(item);
   }
@@ -5636,14 +5699,21 @@ function menuGroupsAt(p, itemEl) {
         action: () => { closeMenu(); chooseShapeImage(target.id); },
       }]),
       {
-        label: target.container ? '☑ Hold what’s inside' : '☐ Hold what’s inside',
+        label: holdsInside(target) ? '☑ Hold what’s inside' : '☐ Hold what’s inside',
         hint: 'Group',
         action: () => {
           pushUndo();
-          target.container = !target.container;
+          if (holdsInside(target)) {
+            target.holdInside = false;
+          } else if (isHolder(target)) {
+            delete target.holdInside;
+          } else {
+            target.container = true;
+            delete target.holdInside;
+          }
           save();
           render();
-          setStatus(target.container ? 'Shape now holds items inside it when dragged.' : 'Shape no longer holds items inside it.');
+          setStatus(holdsInside(target) ? 'Now holds items inside it when dragged.' : 'No longer holds items inside it when dragged.');
         },
       },
       { label: 'Colour…', hint: colourHint(), action: openColourForSelection },
@@ -5702,6 +5772,10 @@ function menuGroupsAt(p, itemEl) {
   if (sel.length) actions.push({ label: 'Copy as items (JSON)', action: shareSelection });
   if (sel.length) actions.push({ label: sel.length > 1 ? `Merge ${sel.length} items into one picture` : 'Merge into one picture', hint: 'Section', action: flattenSelection });
   if (sel.length) actions.push({ label: 'Export selection as PNG', action: exportSelection });
+  if (selectedFrame()) {
+    actions.push({ label: 'Export frame as PNG', hint: 'With contents', action: exportFramePng });
+    actions.push({ label: 'Export frame as SVG', hint: 'With contents', action: exportFrameSvg });
+  }
   if (sel.length) {
     const layers = new Set(sel.map((it) => it.layer || 'base'));
     const one = layers.size === 1 ? [...layers][0] : '';
@@ -5891,6 +5965,61 @@ function paintImageFit(ctx, img, it) {
   }
 }
 
+// Frames paint behind everything else in an export, whatever order they were
+// added to the document in (the board's stack order does the same).
+function paintOrder(items) {
+  return items.slice().sort((a, b) => Number(Boolean(b.frame)) - Number(Boolean(a.frame)));
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function fitCanvasText(ctx, text, maxWidth) {
+  const value = String(text || '');
+  if (ctx.measureText(value).width <= maxWidth) return value;
+  let cut = value;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
+  return `${cut}…`;
+}
+
+// The DOM draws a frame's title in a 28px bar; canvas, PNG and PDF use the same
+// bar so an exported frame is the one on screen.
+function paintFrameOnCanvas(ctx, it) {
+  const bar = 28;
+  ctx.save();
+  ctx.beginPath();
+  roundRectPath(ctx, it.x, it.y, it.w, it.h, 8);
+  ctx.fillStyle = 'rgba(255, 253, 248, 0.62)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(60, 56, 48, 0.34)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.beginPath();
+  roundRectPath(ctx, it.x, it.y, it.w, bar, 8);
+  ctx.fillStyle = 'rgba(60, 56, 48, 0.08)';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(it.x, it.y + bar);
+  ctx.lineTo(it.x + it.w, it.y + bar);
+  ctx.strokeStyle = 'rgba(60, 56, 48, 0.18)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  if (it.label) {
+    ctx.font = '700 13px system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#2f2c26';
+    ctx.fillText(fitCanvasText(ctx, it.label, Math.max(10, it.w - 24)), it.x + 12, it.y + bar / 2 + 1);
+  }
+  ctx.restore();
+}
+
 function paintItems(ctx, b, items, images) {
   for (const it of items) {
     if (it.type !== 'image') continue;
@@ -5906,6 +6035,10 @@ function paintItems(ctx, b, items, images) {
 
   for (const it of items) {
     if (it.type !== 'box') continue;
+    if (it.frame) {
+      paintFrameOnCanvas(ctx, it);
+      continue;
+    }
     const stroke = b.surface === 'black' ? 'rgba(235,230,218,0.7)' : b.surface === 'cork' ? 'rgba(58,36,10,0.7)' : 'rgba(58,50,34,0.68)';
     ctx.save();
     ctx.lineWidth = 2.4;
@@ -6188,7 +6321,7 @@ async function boardPng(ids = null, options = {}) {
 
   // A merged export keeps hidden sheets out, just as they are out of sight.
   // A complete export passes includeHidden so every layer is in the picture.
-  const exportItems = b.items.filter((it) => (includeHidden || sheetShown(layerOf(it))) && (!only || only.has(it.id)));
+  const exportItems = paintOrder(b.items.filter((it) => (includeHidden || sheetShown(layerOf(it))) && (!only || only.has(it.id))));
 
   const imageSources = await loadItemImages(exportItems);
   paintItems(ctx, b, exportItems, imageSources);
@@ -6216,7 +6349,7 @@ async function itemsPng(ids, options = {}) {
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
   ctx.translate(-(bounds.x - pad), -(bounds.y - pad));
-  const items = b.items.filter((it) => only.has(it.id));
+  const items = paintOrder(b.items.filter((it) => only.has(it.id)));
   paintItems(ctx, b, items, await loadItemImages(items));
   let dataUrl = canvas.toDataURL('image/png');
   // Sync keeps image sources below 4 MB; a very detailed sheet can pass that
@@ -6358,7 +6491,7 @@ function boardSvg(only = null, options = {}) {
     `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(w)}" height="${Math.round(h)}" viewBox="${Math.round(x)} ${Math.round(y)} ${Math.round(w)} ${Math.round(h)}">`,
     `<rect x="${Math.round(x)}" y="${Math.round(y)}" width="${Math.round(w)}" height="${Math.round(h)}" fill="${surface.bg}"/>`,
   ];
-  const items = b.items.filter((it) => (includeHidden || sheetShown(layerOf(it))) && (!only || only.has(it.id)));
+  const items = paintOrder(b.items.filter((it) => (includeHidden || sheetShown(layerOf(it))) && (!only || only.has(it.id))));
 
   for (const it of items) {
     if (it.type === 'box') {
@@ -6401,6 +6534,20 @@ function boardSvg(only = null, options = {}) {
       const gOp = it.opacity != null && it.opacity < 1 ? ` opacity="${it.opacity}"` : '';
       const traceColor = b.surface === 'black' ? 'rgba(255,255,255,0.52)' : 'rgba(18,18,18,0.38)';
       const hasColor = Boolean(!it.material && ((!isTransparent && (it.fill || it.color)) || it.stroke));
+      if (it.frame) {
+        const bar = 28;
+        const clipId = `wf-${String(it.id).replace(/[^A-Za-z0-9_-]/g, '')}`;
+        out.push(`<g transform="translate(${it.x} ${it.y})"${gOp}>`);
+        out.push(`<rect width="${it.w}" height="${it.h}" rx="8" fill="rgba(255,253,248,0.62)" stroke="rgba(60,56,48,0.34)" stroke-width="1.5"/>`);
+        out.push(`<path d="M 0 8 A 8 8 0 0 1 8 0 H ${Math.max(8, it.w - 8)} A 8 8 0 0 1 ${it.w} 8 V ${bar} H 0 Z" fill="rgba(60,56,48,0.08)"/>`);
+        out.push(`<line x1="0" y1="${bar}" x2="${it.w}" y2="${bar}" stroke="rgba(60,56,48,0.18)" stroke-width="1"/>`);
+        if (it.label) {
+          out.push(`<clipPath id="${clipId}"><rect x="8" y="0" width="${Math.max(8, it.w - 16)}" height="${bar}"/></clipPath>`);
+          out.push(`<text x="12" y="${bar / 2 + 1}" dominant-baseline="middle" clip-path="url(#${clipId})" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="700" fill="#2f2c26">${svgEscape(it.label)}</text>`);
+        }
+        out.push('</g>');
+        continue;
+      }
       out.push(`<g transform="translate(${it.x} ${it.y})${angle ? ` rotate(${angle} ${it.w / 2} ${it.h / 2})` : ''}"${gOp}>`);
       if (it.shape && FLOW_SHAPES[it.shape]) {
         const d = flowPath(it.shape, it.w, it.h);
@@ -6540,7 +6687,10 @@ async function exportPng() {
 async function exportSelection() {
   let png;
   try {
-    png = await boardPng([...selection]);
+    // Selecting a frame means the frame and what it holds, not an empty box.
+    const ids = new Set([...selection]);
+    carryAll(ids);
+    png = await boardPng([...ids]);
   } catch {
     return setStatus('Select something first — a selection export is just those items.');
   }
@@ -6549,6 +6699,51 @@ async function exportSelection() {
   a.download = `wbcraft-${png.name}`;
   a.click();
   setStatus(`Exported ${png.width}×${png.height} PNG of the selection.`);
+}
+
+function selectedFrame() {
+  for (const id of selection) {
+    const it = itemById(id);
+    if (it && it.type === 'box' && it.frame) return it;
+  }
+  return null;
+}
+
+// A frame export is the frame and its contents, cropped to the frame's box —
+// the picture you would paste into a review or a slide.
+async function exportFramePng() {
+  const frame = selectedFrame();
+  if (!frame) return setStatus('Select a frame first — it exports with everything inside it.');
+  const ids = new Set([frame.id]);
+  carryAll(ids);
+  let png;
+  try {
+    png = await itemsPng([...ids], { pad: 10 });
+  } catch {
+    return setStatus('That frame is empty — put something inside it first.');
+  }
+  const a = document.createElement('a');
+  a.href = png.dataUrl;
+  a.download = `wbcraft-${slug(board().name)}-${slug(frame.label || 'frame')}.png`;
+  a.click();
+  setStatus(`Exported “${frame.label || 'Frame'}” with its contents — ${png.width}×${png.height} PNG.`);
+}
+
+function exportFrameSvg() {
+  const frame = selectedFrame();
+  if (!frame) return setStatus('Select a frame first — it exports with everything inside it.');
+  const ids = new Set([frame.id]);
+  carryAll(ids);
+  const drawing = boardSvg(ids);
+  if (!drawing) return setStatus('That frame is empty — put something inside it first.');
+  const blob = new Blob([drawing.svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `wbcraft-${slug(board().name)}-${slug(frame.label || 'frame')}.svg`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  setStatus(`Exported “${frame.label || 'Frame'}” with its contents — ${drawing.width}×${drawing.height} SVG.`);
 }
 
 // Complete leaves nothing out, including sheets that are switched off. Merged
@@ -7387,6 +7582,10 @@ $('#more').addEventListener('click', () => {
       { label: 'Export board as SVG…', action: exportSvg },
     ],
     layerMenu,
+    ...(selectedFrame() ? [[
+      { label: 'Export frame as PNG', hint: 'With contents', action: exportFramePng },
+      { label: 'Export frame as SVG', hint: 'With contents', action: exportFrameSvg },
+    ]] : []),
     [
       { label: 'Add this view', hint: 'Saved camera', action: addView },
       { label: 'Present views', hint: 'Walk-through', action: startPresent },
@@ -8002,23 +8201,9 @@ function bundleSelection() {
   const rawIds = new Set([...selection].filter((id) => itemById(id)));
   if (!rawIds.size) return null;
 
-  // Include grouped notes (boxId) and items inside selected container/swimlane boxes
-  for (const id of [...rawIds]) {
-    const box = itemById(id);
-    if (!box || box.type !== 'box') continue;
-    for (const it of b.items) {
-      if (rawIds.has(it.id)) continue;
-      if (box.holdInside !== false && it.boxId === box.id) {
-        rawIds.add(it.id);
-      } else if ((box.container || box.shape === 'swimlane') && box.holdInside !== false && it.w != null && it.h != null && layerOf(it) === layerOf(box)) {
-        const cx = it.x + it.w / 2;
-        const cy = it.y + it.h / 2;
-        if (cx >= box.x && cx <= box.x + box.w && cy >= box.y && cy <= box.y + box.h) {
-          rawIds.add(it.id);
-        }
-      }
-    }
-  }
+  // Groups, containers, swimlanes and frames all carry what they hold, by the
+  // same rule the drag and the exporters use.
+  carryAll(rawIds);
   // Include internal connectors whose both endpoints are in the bundle
   for (const it of b.items) {
     if (it.type === 'arrow' && it.from && it.to && rawIds.has(it.from) && rawIds.has(it.to)) {
@@ -8246,6 +8431,14 @@ loadFromIDB().then((idbData) => {
   render();
   if (!board().view.fitted) fitView();
 }).catch(() => {});
+
+// The history dialog reloads the page after a restore, so its confirmation
+// lands here instead of being lost with the old document.
+const restoredRev = sessionStorage.getItem('wbcraft-restored');
+if (restoredRev) {
+  sessionStorage.removeItem('wbcraft-restored');
+  setStatus(`Restored rev ${restoredRev} from version history.`);
+}
 
 sync = startSync({
   getBoards: () => state.boards,

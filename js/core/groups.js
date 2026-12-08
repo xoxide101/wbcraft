@@ -1,8 +1,23 @@
 // WBCraft / FlowCraft Core: Groups, Containment & Cross-Group Connection Explorer Engine
 // Zero-dependency ES module shared across Craft apps.
 
+// One rule for every box that holds what sits inside it: imported containers,
+// swimlanes, titled frames and file folders. Keeping the test here means the
+// board, the group explorer and the exporters cannot drift apart.
+export function isHolder(it) {
+  return Boolean(it && it.type === 'box'
+    && (it.container || it.shape === 'swimlane' || it.frame || it.material === 'fileFolder'));
+}
+
+// A detached holder (holdInside: false) still groups what is near it, but it no
+// longer carries that content when moved — that is how a freshly dropped group
+// stays put.
+export function holdsInside(it) {
+  return isHolder(it) && it.holdInside !== false;
+}
+
 export function isGroupContainer(it) {
-  return Boolean(it && it.type === 'box' && (it.container || it.shape === 'swimlane' || it.material === 'fileFolder'));
+  return isHolder(it);
 }
 
 export function itemLabel(it) {
@@ -11,7 +26,7 @@ export function itemLabel(it) {
   return raw.replace(/\s+/g, ' ').slice(0, 60) || 'Untitled';
 }
 
-function centerInside(child, container) {
+export function centerInside(child, container) {
   if (!child || !container || child.id === container.id) return false;
   if (child.x == null || child.y == null || container.x == null || container.y == null) return false;
   const cx = child.x + (child.w || 120) / 2;

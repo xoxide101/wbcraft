@@ -3,6 +3,32 @@
 The version lives here, in `CraftBoard.version` (`js/commands.js`), in the README
 and in the zip name. They should always say the same number.
 
+## 0.7.2.4
+
+- **One rule for frames and containers.** A titled frame, an imported container,
+  a swimlane and a file folder are now the same thing to the code: a holder.
+  Dragging, copying, merging and the group explorer use one test, so a frame
+  carries what is inside it exactly as a container does — including frames
+  nested inside frames, whatever order they were added in.
+- **Hold what’s inside works on frames.** The selection menu offers the toggle
+  for any holder, and a detached frame stays detached across a reload and a
+  sync (the server keeps `holdInside` now).
+- **Frame export.** *Export frame as PNG* / *Export frame as SVG* write the frame
+  and everything it holds, cropped to the frame. Selecting a frame and using the
+  normal export does the same, and the canvas, PNG, PDF and SVG painters draw
+  the 28px title bar the screen shows instead of a tape label.
+- **Per-board history diff.** Each save in the history list now says which
+  boards would change (`Alpha board: ~1 shape · Second board: −1 shape`), and a
+  rename, surface change, saved view or sheet toggle counts as a board setting
+  instead of disappearing from the preview.
+- **Review fixes.** Deleting a comment after a remote sync no longer brings it
+  back; a frame around a mixed-sheet selection says which items stayed put;
+  frames always paint behind other boxes, including after an import; and a
+  restore confirms itself in the status bar.
+- **Performance bench and concepts.** `node test/perf.mjs` measures the server
+  paths that grow with the document (save, state read, 40-snapshot history
+  diff), and `docs/PERF.md` records the numbers with the follow-up ideas.
+
 ## 0.7.2.3
 
 - **Comment threads.** A pin is a conversation now: it shows who wrote it and

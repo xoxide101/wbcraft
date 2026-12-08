@@ -99,10 +99,17 @@ hand-made range). `boxId` pins the note to a box, or `null`.
 { "id": "fc1", "type": "box", "shape": "process", "label": "Write it down", "color": "yellow", "x": 310, "y": 810, "w": 190, "h": 90 }
 { "id": "lane1", "type": "box", "container": true, "label": "Swimlane", "x": 40, "y": 100, "w": 600, "h": 260 }
 { "id": "f1", "type": "box", "frame": true, "label": "Review", "x": 40, "y": 60, "w": 640, "h": 420 }
+{ "id": "folder1", "type": "box", "material": "fileFolder", "holdInside": false, "label": "Loose folder", "x": 40, "y": 520, "w": 300, "h": 200 }
 { "id": "l1", "type": "arrow", "from": "n1", "to": "n2", "line": "straight", "ends": "both", "dash": "dashed", "width": 4.5 }
 { "id": "l2", "type": "arrow", "from": "n1", "to": "n2", "dash": "none", "label": "✓", "labelSize": 28 }   // connected, no line drawn
 { "id": "trace1", "type": "trace", "of": { "board": "b-1a2b3c", "item": "n4" }, "x": 900, "y": 260, "w": 190, "h": 150 }   // live view of another item   // shape: process decision terminator data document database hexagon circle cloud
 ```
+
+A **holder** is a box that carries what sits inside it: `container: true`, a
+`swimlane` shape, `frame: true`, or a file-folder material. Moving one carries
+its bound items (`boxId`) and anything whose centre lies inside it on the same
+sheet. `holdInside: false` detaches a holder — it keeps grouping what is near
+it but no longer carries it, and the flag survives save, reload and sync.
 
 A box or flowchart shape takes the same `color` palette id as a note; `fill`
 is an exact colour (usually from Visio) and wins over `color` while it is

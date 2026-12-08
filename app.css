@@ -3554,6 +3554,8 @@ body.presenting .comment-layer { display: none; }
 }
 .history-diff { font-size: 11.5px; color: #3c6b47; }
 
+.history-boards { color: #6b6459; }
+
 .history-close { margin-top: 12px; }
 
 /* ------------------------------------------------------------------ frames */

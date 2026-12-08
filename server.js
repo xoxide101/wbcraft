@@ -52,42 +52,94 @@ const NOTE_W = 190;
 const NOTE_H = 150;
 
 // What restoring a snapshot would change, counted against the live boards, so
-// the history list can preview a save instead of restoring blind.
+// the history list can preview a save instead of restoring blind. The counts
+// are also broken down per board, which is what a multi-board document needs.
+function boardMeta(b) {
+  return JSON.stringify({
+    name: b?.name || '',
+    surface: b?.surface || '',
+    views: b?.views || [],
+    sheets: (b?.sheets || []).map((s) => ({ id: s.id, name: s.name, kind: s.kind, shown: Boolean(s.shown) })),
+  });
+}
+
 function historyDiff(snapBoards, nowBoards) {
   const out = {
     add: 0, remove: 0, changed: 0,
     commentsAdd: 0, commentsRemove: 0, commentsChanged: 0,
-    boardsAdd: 0, boardsRemove: 0,
+    boardsAdd: 0, boardsRemove: 0, metaChanged: 0,
+    byBoard: [],
   };
   const snap = new Map((snapBoards || []).map((b) => [b.id, b]));
   const now = new Map((nowBoards || []).map((b) => [b.id, b]));
-  const compareList = (before, after, add, remove, changed) => {
+  const rows = [];
+  const rowFor = (id, name) => {
+    const row = {
+      id, name: name || 'Untitled board', board: false, meta: false,
+      add: 0, remove: 0, changed: 0,
+      commentsAdd: 0, commentsRemove: 0, commentsChanged: 0,
+    };
+    rows.push(row);
+    return row;
+  };
+  const compareList = (before, after, row, addKey, removeKey, changedKey) => {
     const a = new Map((before || []).map((x) => [x.id, x]));
     const b = new Map((after || []).map((x) => [x.id, x]));
     for (const [id, x] of a) {
       const other = b.get(id);
-      if (!other) out[add] += 1;
-      else if (JSON.stringify(x) !== JSON.stringify(other)) out[changed] += 1;
+      if (!other) {
+        row[addKey] += 1;
+        out[addKey] += 1;
+      } else if (JSON.stringify(x) !== JSON.stringify(other)) {
+        row[changedKey] += 1;
+        out[changedKey] += 1;
+      }
     }
-    for (const id of b.keys()) if (!a.has(id)) out[remove] += 1;
+    for (const id of b.keys()) {
+      if (a.has(id)) continue;
+      row[removeKey] += 1;
+      out[removeKey] += 1;
+    }
   };
   for (const [id, b] of snap) {
     const other = now.get(id);
+    const row = rowFor(id, other?.name || b.name);
     if (!other) {
+      // The whole board is gone, so restoring brings it back.
+      row.board = true;
       out.boardsAdd += 1;
-      out.add += (b.items || []).length;
-      out.commentsAdd += (b.comments || []).length;
+      row.add = (b.items || []).length;
+      row.commentsAdd = (b.comments || []).length;
+      out.add += row.add;
+      out.commentsAdd += row.commentsAdd;
       continue;
     }
-    compareList(b.items, other.items, 'add', 'remove', 'changed');
-    compareList(b.comments, other.comments, 'commentsAdd', 'commentsRemove', 'commentsChanged');
+    compareList(b.items, other.items, row, 'add', 'remove', 'changed');
+    compareList(b.comments, other.comments, row, 'commentsAdd', 'commentsRemove', 'commentsChanged');
+    // A rename, a surface change, a saved view or a sheet toggled on/off is a
+    // real restore too — it used to be silently invisible in this diff.
+    if (boardMeta(b) !== boardMeta(other)) {
+      row.meta = true;
+      out.metaChanged += 1;
+    }
   }
   for (const [id, b] of now) {
     if (snap.has(id)) continue;
+    const row = rowFor(id, b.name);
+    row.board = true;
     out.boardsRemove += 1;
-    out.remove += (b.items || []).length;
-    out.commentsRemove += (b.comments || []).length;
+    row.remove = (b.items || []).length;
+    row.commentsRemove = (b.comments || []).length;
+    out.remove += row.remove;
+    out.commentsRemove += row.commentsRemove;
   }
+  out.byBoard = rows
+    .filter((row) => row.board || row.meta || row.add || row.remove || row.changed
+      || row.commentsAdd || row.commentsRemove || row.commentsChanged)
+    .sort((a, b) => (
+      (b.add + b.remove + b.changed + b.commentsAdd + b.commentsRemove + b.commentsChanged)
+      - (a.add + a.remove + a.changed + a.commentsAdd + a.commentsRemove + a.commentsChanged)
+    ));
   return out;
 }
 
@@ -243,6 +295,9 @@ function normItem(raw, layerOverride) {
       // A frame is a titled container: the title bar is drawn by the client and
       // dragging the frame carries what sits inside it.
       if (raw.frame === true) it.frame = true;
+      // Detached Group Frames and File Folders stay detached across a save, a
+      // reload and a sync; without this they re-attached on the next round trip.
+      if (raw.holdInside === false) it.holdInside = false;
       if (BOX_MATERIALS.has(raw.material)) it.material = raw.material;
       // A picture can sit behind a shape's label, with the usual fit modes.
       if (typeof raw.img === 'string' && /^(data:image\/|https?:\/\/)/.test(raw.img)) {

@@ -17,7 +17,7 @@ const clone = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
 const FIELDS = {
   note: ['x', 'y', 'w', 'h', 'text', 'color', 'rot', 'boxId', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align'],
   text: ['x', 'y', 'text', 'size', 'w', 'h', 'ink', 'fontWeight', 'fontStyle', 'underline', 'align'],
-  box: ['x', 'y', 'w', 'h', 'label', 'shape', 'list', 'rich', 'color', 'angle', 'fill', 'stroke', 'strokeWidth', 'fillOpacity', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align', 'container', 'frame', 'material', 'img', 'imgFit', 'imgW', 'imgH'],
+  box: ['x', 'y', 'w', 'h', 'label', 'shape', 'list', 'rich', 'color', 'angle', 'fill', 'stroke', 'strokeWidth', 'fillOpacity', 'ink', 'fontSize', 'fontWeight', 'fontStyle', 'underline', 'align', 'container', 'frame', 'holdInside', 'material', 'img', 'imgFit', 'imgW', 'imgH'],
   stroke: ['points', 'color', 'width', 'opacity', 'kind', 'line'],
   image: ['x', 'y', 'w', 'h', 'src'],
   arrow: ['from', 'to', 'x1', 'y1', 'x2', 'y2', 'line', 'ends', 'dash', 'width', 'points', 'label', 'labelSize', 'color'],
@@ -639,7 +639,7 @@ export function installCommands(host) {
   };
 
   const board = {
-    version: '0.7.2.3',
+    version: '0.7.2.4',
     commands: Object.keys(commands).sort(),
     run(name, args = {}) {
       const fn = commands[name];
